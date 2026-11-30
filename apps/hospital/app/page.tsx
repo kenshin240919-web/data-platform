@@ -29,7 +29,7 @@ export default function Home(){
     {/* 전국 수치(검색엔진·AI 답변용): 첫 화면을 가볍게 하려고 히어로에서 3초 답 아래로 내림(10/29 사용자) */}
     <p className="muted small gj-facts">전국 병·의원 <b>{n(status.count)}곳</b>의 요일별 진료 시간으로 <b>지금 진료 중</b>인 곳을 과목별로 가까운 순으로 보여 드려요. 야간 {n(cond.night)}곳 · 일요일 {n(cond.sun)}곳 · 공휴일 {n(cond.hol)}곳 · 응급실 {n(erCount)}곳.</p>
     <section><h2>과목별 병원 (전국)</h2><div className="hp-dept-grid">{MAIN_DEPTS.map(k=><Link key={k} href={`/search?dept=${k}`}><span aria-hidden="true">{DEPT_ICON[k]}</span><b>{DEPTS[k]}</b><small>{n(nation[k]??0)}곳</small></Link>)}</div>
-      <p className="muted small">병원이 신고한 진료과목 기준이에요(전문의 여부와는 달라요).</p></section>
+      <p className="muted small">병원이 신고한 진료과목 기준이에요. 과목별 전문의 수는 병원 상세에서 볼 수 있어요(건강보험심사평가원, 차례로 늘어나는 중).</p></section>
     <section><h2>일요일 진료 소아청소년과 많은 지역</h2><ol className="hp-rank">{kids.map(r=><li key={r.id}><Link href={`/region/${r.id}/pediatrics`}><b>{r.name}</b><span>{n(r.depts.pediatrics?.sun??0)}곳</span></Link></li>)}</ol></section>
     <section><h2>시도별 병원</h2><div className="hp-sidos">{sidos.map(s=><Link key={s.name} href={`/region#${s.name}`}><b>{s.name}</b><span>{n(s.count)}곳</span></Link>)}</div></section>
     <Faq items={[

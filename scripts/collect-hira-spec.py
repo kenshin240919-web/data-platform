@@ -10,6 +10,7 @@
 Usage: DATA_GO_KR_KEY=... python scripts/collect-hira-spec.py
 """
 import importlib.util, json, math, os, re, time, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -25,6 +26,7 @@ DGSBJT = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8/getDgsbjtInfo2.8
 REFRESH_DAYS = 30
 MAX_CALLS = 8000      # 개발계정 하루 10,000회 안에서
 MAX_MINUTES = 50
+WORKERS = 8
 
 
 def items_of(d):
@@ -104,32 +106,35 @@ def main():
     todo = sorted((h for h in hospitals if h['id'] in st['ykiho'] and (st['spec'].get(h['id']) or {}).get('at', '') < old),
                   key=lambda h: (h.get('stage', 3), h['id'] in st['spec']))
     t0, calls, fails = time.time(), 0, 0
-    for h in todo:
-        if calls >= MAX_CALLS or time.time() - t0 > MAX_MINUTES * 60:
-            break
+
+    def one(h):
         qs = urllib.parse.urlencode({'serviceKey': key, 'ykiho': st['ykiho'][h['id']], 'numOfRows': 100, '_type': 'json'})
-        code, d = http_json(f'{DGSBJT}?{qs}', timeout=30, tries=2)
-        calls += 1
-        its, _, ok = items_of(d)
-        if code != 200 or not ok:
-            fails += 1
-            if calls == fails and fails >= 3:
+        return h, *http_json(f'{DGSBJT}?{qs}', timeout=30, tries=2)
+
+    todo = todo[:MAX_CALLS]
+    with ThreadPoolExecutor(WORKERS) as ex:  # 한 건 약 1.7초라 하나씩이면 하루 1,700곳뿐
+        for i in range(0, len(todo), 200):
+            if time.time() - t0 > MAX_MINUTES * 60:
+                break
+            for h, code, d in ex.map(one, todo[i:i + 200]):
+                calls += 1
+                its, _, ok = items_of(d)
+                if code != 200 or not ok:
+                    fails += 1
+                    continue
+                s = {}
+                for it in its:
+                    try:
+                        c = int(it.get('dgsbjtPrSdrCnt') or 0)
+                    except (TypeError, ValueError):
+                        c = 0
+                    name = str(it.get('dgsbjtCdNm') or '').strip()
+                    if c > 0 and name:
+                        s[name] = c
+                st['spec'][h['id']] = {'at': today.isoformat(), 's': s}
+            if calls == fails:
                 log(f'⚠️ 심평원 의료기관별상세정보서비스(getDgsbjtInfo2.8) 호출 실패 — 활용신청(data.go.kr 15001699)이 필요할 수 있어요: {code} {str(d)[:200]}')
                 break
-            continue
-        if its and calls - fails == 1:
-            log('응답 칸 표본:', json.dumps(its[0], ensure_ascii=False)[:300])
-        s = {}
-        for it in its:
-            try:
-                c = int(it.get('dgsbjtPrSdrCnt') or 0)
-            except (TypeError, ValueError):
-                c = 0
-            name = str(it.get('dgsbjtCdNm') or '').strip()
-            if c > 0 and name:
-                s[name] = c
-        st['spec'][h['id']] = {'at': today.isoformat(), 's': s}
-        if calls % 500 == 0:
             OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     have = sum(1 for v in st['spec'].values() if v['s'])
