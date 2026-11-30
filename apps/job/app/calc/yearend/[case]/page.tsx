@@ -50,7 +50,7 @@ function PayPage({p}:{p:number}){
     <h1>🧾 연봉 {p.toLocaleString('ko-KR')}만 원 연말정산</h1>
     <p className="jb-answer">{YE_YEAR}년 귀속 · 혼자·카드 총급여의 30% 사용 기준 <b>내야 할 세금 약 {wonR(base.total)}</b>(소득세 {wonR(base.tax)} + 지방소득세 {wonR(base.local)}) · 실효세율 {pct(base.total,g)}</p>
     <Next items={[...[p-500,p+500].filter(x=>PAYS.includes(x)).map(x=>[`/calc/yearend/${x}`,`연봉 ${x.toLocaleString('ko-KR')}만 원`,`세금 약 ${wonR(scenarios(x*1e4).base.total)}`] as [string,string,string]),
-      ['/calc/yearend/tips',`${CASES.tips.icon} ${CASES.tips.short}`],...(g<=8e7?[['/calc/yearend/rent',`${CASES.rent.icon} ${CASES.rent.short}`] as [string,string]]:[])]}/>
+      ['/calc/yearend/tips',`${CASES.tips.icon} ${CASES.tips.short}`],...(g<=8e7?[['/calc/yearend/rent',`${CASES.rent.icon} ${CASES.rent.short}`] as [string,string]]:[]),['/calc/yearend/documents','📄 서류·일정','언제 무엇을 내나']]}/>
     <p>{m.desc}</p>
     <p className="jb-hp"><Link href="/calc/yearend">🧮 내 숫자로 바로 계산하기</Link></p>
     <section><h2>이렇게 하면 세금이 얼마나 바뀔까</h2>
@@ -112,7 +112,7 @@ function CasePage({k}:{k:Case}){
   return <>
     <h1>{c.icon} {c.h1}</h1>
     <p className="jb-answer">{m.desc}</p>
-    <Next items={[...CASE_ORDER.filter(x=>x!==k).slice(0,3).map(x=>[`/calc/yearend/${x}`,`${CASES[x].icon} ${CASES[x].short}`] as [string,string]),['/calc/yearend/4500','연봉 4,500만 원',`세금 약 ${wonR(scenarios(4.5e7).base.total)}`]]}/>
+    <Next items={[...CASE_ORDER.filter(x=>x!==k).slice(0,3).map(x=>[`/calc/yearend/${x}`,`${CASES[x].icon} ${CASES[x].short}`] as [string,string]),['/calc/yearend/4500','연봉 4,500만 원',`세금 약 ${wonR(scenarios(4.5e7).base.total)}`],['/calc/yearend/documents','📄 서류·일정','언제 무엇을 내나']]}/>
     <p className="jb-hp"><Link href="/calc/yearend">🧮 내 숫자로 바로 계산하기</Link></p>
     {body}
     <Ad/>
