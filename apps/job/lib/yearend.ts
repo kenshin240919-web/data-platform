@@ -41,7 +41,7 @@ export function cardDeduction(g:number,credit:number,debit:number,special:number
   const add=Math.min(g<=70e6?3e6:2e6,Math.min(over,extra));
   return {deduction:Math.round(basic+add),threshold:Math.round(g*0.25),used:credit+debit+special};
 }
-export type YeIn={gross:number;insurance:number;pension:number;people:number;elder:number;kids:number;credit:number;debit:number;special:number;pensionSave:number;rent:number;married:boolean;paid:number|null};
+export type YeIn={gross:number;insurance:number;pension:number;people:number;elder:number;kids:number;credit:number;debit:number;special:number;pensionSave:number;rent:number;married:boolean;paid:number|null;extra?:number};
 export function yearEnd(i:YeIn){
   const g=Math.max(0,i.gross);
   const earned=Math.round(earnedDeduction(g));
@@ -53,7 +53,7 @@ export function yearEnd(i:YeIn){
     const base=Math.max(0,income-common-(special?i.insurance:0));
     const calc=Math.round(taxOf(base));
     const parts={earned:Math.round(earnedCredit(calc,g)),child:childCredit(i.kids),pensionSave:Math.round(Math.min(9e6,i.pensionSave)*(g<=55e6?0.15:0.12)),
-      rent:special&&g<=80e6?Math.round(Math.min(10e6,i.rent)*(g<=55e6?0.17:0.15)):0,married:i.married?500000:0,standard:special?0:130000};
+      rent:special&&g<=80e6?Math.round(Math.min(10e6,i.rent)*(g<=55e6?0.17:0.15)):0,married:i.married?500000:0,other:special?Math.round(i.extra??0):0,standard:special?0:130000};
     const credits=Object.values(parts).reduce((a,b)=>a+b,0);
     const tax=Math.max(0,calc-credits);
     return {base,calc,parts,credits:Math.min(credits,calc),tax:Math.floor(tax/10)*10};

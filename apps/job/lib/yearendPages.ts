@@ -30,15 +30,20 @@ export function scenarios(g:number):{base:ReturnType<typeof ye>;rows:Scen[]}{
   return {base,rows};
 }
 
-export type Case='couple'|'rent'|'quit'|'first'|'tips';
+export type Case='couple'|'rent'|'quit'|'first'|'tips'|'card'|'dependents'|'medical'|'education'|'donation';
 export const CASES:Record<Case,{icon:string;title:string;h1:string;short:string;desc:string}>={
   couple:{icon:'👫',short:'맞벌이',title:'맞벌이 부부 연말정산 — 자녀·카드 누구에게 몰아야 세금이 줄까',h1:'맞벌이 연말정산, 누구에게 몰아야 할까',desc:''},
   rent:{icon:'🏠',short:'월세 세액공제',title:'월세 세액공제 계산 — 연봉·월세별로 실제 줄어드는 세금',h1:'월세 세액공제, 내 연봉이면 얼마?',desc:''},
   quit:{icon:'🚪',short:'중도 퇴사자',title:'중도 퇴사자 연말정산 — 5월 종합소득세 신고로 더 돌려받기',h1:'중간에 퇴사했다면 연말정산은?',desc:''},
   first:{icon:'🌱',short:'신입·첫 연말정산',title:'신입사원 첫 연말정산 — 입사 달별로 세금이 얼마나 될까',h1:'첫 연말정산, 입사한 달에 따라 달라요',desc:''},
+  card:{icon:'💳',short:'신용카드 소득공제',title:'신용카드 소득공제 계산 — 연봉 25% 문턱, 신용·체크카드 얼마나 차이 날까',h1:'신용카드 소득공제, 얼마나 써야 얼마나 줄까',desc:''},
+  dependents:{icon:'👪',short:'부양가족 공제',title:'부양가족 공제 조건 — 나이·소득 기준과 1명당 줄어드는 세금',h1:'부양가족 공제, 누가 되고 얼마나 줄까',desc:''},
+  medical:{icon:'🏥',short:'의료비 세액공제',title:'의료비 세액공제 계산 — 총급여 3% 넘게 쓴 금액의 15%',h1:'의료비 세액공제, 얼마나 써야 돌려받을까',desc:''},
+  education:{icon:'🎓',short:'교육비 세액공제',title:'교육비 세액공제 — 대학 등록금 900만·초중고 300만 원 한도, 줄어드는 세금',h1:'교육비 세액공제, 누구 것이 얼마까지',desc:''},
+  donation:{icon:'🤝',short:'기부금 세액공제',title:'기부금 세액공제 계산 — 1,000만 원까지 15%, 넘으면 30%',h1:'기부금 세액공제, 낸 만큼 얼마나 돌아올까',desc:''},
   tips:{icon:'💰',short:'13월의 월급 늘리는 법',title:'13월의 월급 늘리는 법 — 연봉 5,000만 원이 하나씩 해 보면',h1:'13월의 월급 늘리는 방법, 효과 큰 순서',desc:''},
 };
-export const CASE_ORDER:Case[]=['tips','couple','rent','first','quit'];
+export const CASE_ORDER:Case[]=['tips','card','dependents','medical','education','donation','couple','rent','first','quit'];
 
 /** 맞벌이: 남편·아내 총급여와 9세 이상 자녀 2명, 가구 카드 사용액을 누구에게 둘지. */
 export function couple(){
@@ -73,4 +78,33 @@ export function tips(){
   const g=5e7;const {base,rows}=scenarios(g);
   // 자녀 수처럼 고를 수 없는 것은 빼고, 할 수 있는 것만.
   return {g,base:base.total,rows:rows.filter(r=>r.diff<0&&!r.label.includes('자녀')).sort((a,b)=>a.diff-b.diff)};
+}
+
+// ---- 항목별(11/30 요청서): 숫자는 모두 ye()로 '실제로 줄어드는 세금'(세금보다 많이 못 받는 것·표준세액공제 13만 원과의 비교까지 반영) ----
+const cut=(g:number,o:Partial<YeIn>)=>ye(g).total-ye(g,o).total;
+/** 신용카드: 연봉 5,000만 원(문턱 1,250만), 1년 사용액별·수단별 공제액과 줄어드는 세금. 비교 기준은 카드 공제 0. */
+export function cardTable(){
+  const g=5e7,base=ye(g,{credit:0,debit:0});
+  return {g,th:g*0.25,rows:[1e7,1.5e7,2e7,2.5e7,3e7].map(u=>{const c=ye(g,{credit:u,debit:0}),d=ye(g,{credit:0,debit:u}),h=ye(g,{credit:g*0.25,debit:u-g*0.25});
+    return {u,creditDed:c.card.deduction,credit:base.total-c.total,debitDed:d.card.deduction,debit:base.total-d.total,mix:base.total-h.total};})};
+}
+/** 부양가족: 연봉별로 60세 이상 부모 1명(150만 원) / 70세 이상(경로우대 +100만 원) / 9세 이상 자녀 1명(+자녀세액공제)을 더하면. */
+export function dependentsTable(){
+  return [3.5e7,5e7,7e7,9e7].map(g=>({g,parent:cut(g,{people:2}),elder:cut(g,{people:2,elder:1}),kid:cut(g,{people:2,kids:1})}));
+}
+/** 의료비: 공제 대상액 = 의료비 − 총급여 3%(본인·65세 이상·장애인·6세 이하는 한도 없음, 그 밖의 가족은 700만 원), 15%. */
+export const medicalCredit=(g:number,spent:number,self=true)=>{const over=Math.max(0,spent-g*0.03);return Math.round((self?over:Math.min(7e6,over))*0.15);};
+export function medicalTable(){
+  return [3.5e7,5e7,7e7].map(g=>({g,th:g*0.03,cells:[1e6,3e6,5e6,1e7].map(m=>({m,credit:medicalCredit(g,m),real:cut(g,{extra:medicalCredit(g,m)})}))}));
+}
+/** 교육비 15%: 본인 한도 없음, 대학생 1명 900만, 취학 전·초중고 1명 300만 원. */
+export const eduCredit=(spent:number,cap:number|null)=>Math.round((cap==null?spent:Math.min(cap,spent))*0.15);
+export function educationTable(){
+  const g=6e7;
+  return {g,rows:[['대학생 자녀 등록금 500만 원',5e6,9e6],['대학생 자녀 등록금 1,000만 원',1e7,9e6],['고등학생 자녀 학교 교육비 200만 원',2e6,3e6],['초등학생 자녀 2명 각 150만 원',3e6,6e6],['본인 대학원 등록금 1,200만 원',1.2e7,null]].map(([label,spent,cap])=>{const c=eduCredit(spent as number,cap as number|null);return {label:label as string,credit:c,real:cut(g,{extra:c})};})};
+}
+/** 기부금: 1,000만 원까지 15%, 넘는 부분 30%(종류별 한도는 따로). */
+export const donationCredit=(v:number)=>Math.round(Math.min(v,1e7)*0.15+Math.max(0,v-1e7)*0.30);
+export function donationTable(){
+  return [3.5e7,5e7,8e7].map(g=>({g,cells:[3e5,1e6,3e6].map(v=>({v,credit:donationCredit(v),real:cut(g,{extra:donationCredit(v)})}))}));
 }

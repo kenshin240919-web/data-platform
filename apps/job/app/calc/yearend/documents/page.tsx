@@ -5,6 +5,7 @@ import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Ad} from '../../../_components/Ad';
 import {SITE} from '../../../../lib/fmt';
 import {YE_YEAR} from '../../../../lib/yearend';
+import {CASE_ORDER,CASES} from '../../../../lib/yearendPages';
 
 const Y=YE_YEAR,N=YE_YEAR+1;
 const title=`${N} 연말정산 서류·일정 — 간소화 서비스 언제 열리나, 따로 챙길 서류`;
@@ -31,7 +32,7 @@ export default function YearendDocs(){
       </tbody></table>
       <p className="muted small">확인 2026-11-27. 개통일·마감은 국세청·회사 발표가 우선이에요.</p></section>
     <section><h2>✅ 간소화 서비스에서 받는 것</h2>
-      <p>홈택스(손택스)에서 내 공제 자료를 모아 보고 PDF로 받아 회사에 내요: 보험료·의료비·교육비·신용카드 등 사용액·주택자금·연금저축·기부금(간소화에 자료를 낸 곳) 등. 회사가 일괄 제공 방식을 쓰면 동의만 하면 돼요.</p></section>
+      <p>홈택스(손택스)에서 내 공제 자료를 모아 보고 PDF로 받아 회사에 내요: 보험료·<Link href="/calc/yearend/medical">의료비</Link>·<Link href="/calc/yearend/education">교육비</Link>·<Link href="/calc/yearend/card">신용카드 등 사용액</Link>·주택자금·연금저축·<Link href="/calc/yearend/donation">기부금</Link>(간소화에 자료를 낸 곳) 등. 회사가 일괄 제공 방식을 쓰면 동의만 하면 돼요.</p></section>
     <Ad/>
     <section><h2>📎 간소화에 없을 수 있어 따로 챙길 것</h2><ul>
       <li><b>월세</b>: 임대차계약서 사본, 월세를 낸 기록(이체 내역), 주민등록등본 — 등본은 <a href="https://minwon.guidejung.com/doc/resident">무인민원발급기</a>에서 바로 뗄 수 있어요. 얼마나 돌려받는지는 <Link href="/calc/yearend/rent">월세 세액공제 계산</Link>.</li>
@@ -40,7 +41,7 @@ export default function YearendDocs(){
       <li><b>기부금</b>: 간소화에 자료를 내지 않은 단체(일부 종교단체 등)는 그 단체의 기부금 영수증.</li>
       <li><b>부양가족 자료</b>: 성인 가족은 본인이 홈택스에서 자료 제공에 동의해야 보여요.</li>
     </ul><p className="muted small">간소화에 있는지 먼저 확인하고, 없을 때만 따로 받으세요. 회사마다 내는 방법(PDF·종이·사내 시스템)이 달라요.</p></section>
-    <section><h2>상황별로 보기</h2><div className="jb-jump"><Link href="/calc/yearend/tips">💰 13월의 월급 늘리는 법</Link><Link href="/calc/yearend/couple">👫 맞벌이</Link><Link href="/calc/yearend/rent">🏠 월세</Link><Link href="/calc/yearend/first">🌱 신입</Link><Link href="/calc/yearend/quit">🚪 중도 퇴사</Link></div></section>
+    <section><h2>항목·상황별로 보기</h2><div className="jb-jump">{CASE_ORDER.map(k=><Link key={k} href={`/calc/yearend/${k}`}>{CASES[k].icon} {CASES[k].short}</Link>)}</div></section>
     <Faq items={faq}/>
     <JsonLd data={breadcrumbLd([['내근처 일자리',SITE+'/'],['계산기',SITE+'/calc'],['연말정산',SITE+'/calc/yearend'],['서류·일정',SITE+'/calc/yearend/documents']])}/>
   </div>;

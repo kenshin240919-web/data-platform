@@ -7,6 +7,7 @@ import {NearJob} from './_components/NearJob';
 import {Ad} from './_components/Ad';
 import {KindCards,Official,Situations} from './_components/Guide';
 import {SeniorBand} from './_components/SeniorBand';
+import {YearendChips} from './_components/YearendChips';
 import {n,nation,places,regions,sidos,SITE,status,SUBS,updated,type Sub} from '../lib/data';
 
 export const metadata:Metadata={alternates:{canonical:'/'}};
@@ -18,11 +19,12 @@ export default function Home(){
     <section className="jb-hero"><h1>일자리 찾을 때 가는 곳</h1>
       <p><b>우리 동네 관할 고용센터</b>와 가까운 직업소개소·새일센터를 한 번에</p></section>
     <SeniorBand/>
+    <YearendChips/>
     <FavList/>
     <NearJob/>
     <Situations/>
     <section><h2>📝 자격증</h2><div className="jb-jump"><Link href="/schedule">📅 시험 일정 — 지금 접수 중</Link><Link href="/exam">📍 내 근처 시험장</Link></div></section>
-    <section><h2>🧮 계산기</h2><div className="jb-jump"><Link href="/calc/wage">⏱️ 시급·주휴수당·월급</Link><Link href="/calc/unemployment">🧾 실업급여</Link><Link href="/calc/severance">💼 퇴직금</Link><Link href="/calc/insurance">🧮 4대보험</Link></div></section>
+    <section><h2>🧮 계산기</h2><div className="jb-jump"><Link href="/calc/yearend">🧾 연말정산</Link><Link href="/calc/wage">⏱️ 시급·주휴수당·월급</Link><Link href="/calc/unemployment">🧾 실업급여</Link><Link href="/calc/severance">💼 퇴직금</Link><Link href="/calc/insurance">🧮 4대보험</Link></div></section>
     <p className="muted small gj-facts">전국 고용복지플러스센터 <b>{n(k.center)}곳</b> · 직업소개소 <b>{n(k.agency+k.free)}곳</b>(유료 {n(k.agency)}·무료 {n(k.free)}) · 여성새로일하기센터 {n(k.women)}곳 · 노인일자리 수행기관 {n(k.senior)}곳 · 대학일자리플러스센터 {n(k.campus)}곳 · 국가자격 시험장 {n(k.exam)}곳을 가까운 순으로 보여 드려요.</p>
     <Ad/>
     {subs.length>0&&<section><h2>🔨 어떤 일을 찾으세요? <small className="muted">직업소개소 이름 기준</small></h2><div className="jb-jump">{subs.map(([s,v])=><Link key={s} href={`/agency#${s}`}>{SUBS[s]} <small>{n(v)}</small></Link>)}</div></section>}

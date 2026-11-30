@@ -8,7 +8,7 @@ import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Ad} from '../../../_components/Ad';
 import {SITE} from '../../../../lib/fmt';
 import {KIDS_AGE,YE_CHECKED,YE_YEAR} from '../../../../lib/yearend';
-import {CASE_ORDER,CASES,couple,firstJob,man,PAYS,quit,rentTable,scenarios,tips,wonR,type Case} from '../../../../lib/yearendPages';
+import {CASE_ORDER,CASES,cardTable,couple,dependentsTable,donationTable,educationTable,firstJob,man,medicalTable,PAYS,quit,rentTable,scenarios,tips,wonR,type Case} from '../../../../lib/yearendPages';
 import {YE_SOURCE} from '../../info';
 type P={params:Promise<{case:string}>};
 export const dynamicParams=false;
@@ -25,6 +25,11 @@ function caseMeta(k:Case){
   if(k==='rent'){const t=rentTable();const a=t.find(x=>x.g===5.5e7)!.cells[1];return {title:CASES[k].title,desc:`월세 세액공제는 총급여 5,500만 원 이하 17%·8,000만 원 이하 15%, 연 1,000만 원까지. 총급여 5,500만 원·월세 60만 원이면 실제로 줄어드는 세금 약 ${wonR(a.real)}(지방소득세 포함). 연봉·월세별 표.`};}
   if(k==='quit'){const q=quit();return {title:CASES[k].title,desc:`연봉 4,800만 원·6월 말 퇴사(총급여 ${man(q.g)}) 예시: 회사 퇴사 정산은 카드·연금저축이 빠져 세금 ${wonR(q.company)}, 5월 종합소득세 신고로 반영하면 ${wonR(q.may)} — 약 ${wonR(q.diff)} 더 돌려받아요.`};}
   if(k==='first'){const f=firstJob();return {title:CASES[k].title,desc:`연봉 3,600만 원 신입이 ${f.map(x=>`${x.m}월 입사면 세금 ${wonR(x.total)}`).join(', ')}(지방소득세 포함 어림). 첫 연말정산에서 챙길 것과 간소화 자료 받는 순서.`};}
+  if(k==='card'){const c=cardTable();const r2=c.rows.find(x=>x.u===2e7)!;return {title:CASES[k].title,desc:`신용카드 등 사용액은 총급여의 25%를 넘긴 금액부터 공제돼요(신용카드 15%, 체크카드·현금영수증 30%, 전통시장·대중교통 40%). 연봉 5,000만 원이 1년에 2,000만 원을 쓰면 신용카드만으로 세금 ${wonR(r2.credit)}, 체크카드만으로 ${wonR(r2.debit)} 줄어요.`};}
+  if(k==='dependents'){const d=dependentsTable().find(x=>x.g===5e7)!;return {title:CASES[k].title,desc:`부양가족 1명당 150만 원을 소득에서 빼요. 나이(부모 60세 이상·자녀 20세 이하)와 연 소득 100만 원 이하(근로소득만이면 총급여 500만 원 이하)가 조건이에요. 연봉 5,000만 원이 60세 이상 부모 1명을 넣으면 세금이 ${wonR(d.parent)} 줄어요.`};}
+  if(k==='medical'){const m=medicalTable().find(x=>x.g===5e7)!;return {title:CASES[k].title,desc:`의료비는 총급여의 3%를 넘게 쓴 금액의 15%를 세금에서 빼요(난임 30%·미숙아 등 20%). 연봉 5,000만 원은 ${man(m.th)}을 넘긴 금액부터 — 본인 의료비 500만 원이면 세금이 ${wonR(m.cells[2].real)} 줄어요.`};}
+  if(k==='education'){const e=educationTable();return {title:CASES[k].title,desc:`교육비는 낸 금액의 15%를 세금에서 빼요. 대학생 1명당 900만 원·취학 전·초중고 1명당 300만 원까지, 본인은 한도 없음. 연봉 6,000만 원이 대학생 자녀 등록금 1,000만 원을 내면 세금이 ${wonR(e.rows[1].real)} 줄어요.`};}
+  if(k==='donation'){const d=donationTable().find(x=>x.g===5e7)!;return {title:CASES[k].title,desc:`기부금은 1,000만 원까지 15%, 넘는 부분은 30%를 세금에서 빼요. 연봉 5,000만 원이 100만 원을 기부하면 세금이 ${wonR(d.cells[1].real)} 줄어요(지방소득세 포함).`};}
   const t=tips();return {title:CASES[k].title,desc:`연봉 5,000만 원 혼자 사는 직장인 기준(세금 약 ${wonR(t.base)}): ${t.rows.slice(0,3).map(r=>`${r.label} ${wonR(-r.diff)}`).join(', ')} 줄어요. 효과 큰 순서대로 정리했어요.`};
 }
 export async function generateMetadata({params}:P):Promise<Metadata>{
@@ -102,6 +107,44 @@ function CasePage({k}:{k:Case}){
         <p className="muted small">혼자·입사 뒤 카드를 총급여의 30% 사용 기준 어림. 매달 월급에서 떼어 간 세금(원천징수)이 이보다 많으면 그만큼 돌려받아요.</p></section>
       <section><h2>첫 연말정산에서 챙길 것</h2><ul><li>보통 1월 15일 국세청 홈택스 <b>연말정산 간소화 서비스</b>가 열리면 자료를 내려받아 회사에 내요.</li><li>카드·의료비·보험료는 <b>입사한 뒤 쓴 금액만</b> 공제돼요. 연금저축·기부금은 1년 전체가 들어가요.</li><li>올해 입사 전에 다른 회사에 다녔다면 그 회사 원천징수영수증을 꼭 같이 내요.</li><li>중소기업에 다니는 청년(15~34세)은 소득세 감면 신청 대상인지 회사에 물어보세요.</li></ul></section></>;
     faq=[['신입사원도 연말정산을 하나요?','네. 그해 근로소득이 있으면 다음 해 1~2월에 회사에서 연말정산을 해요. 입사 전 다른 근로소득이 있었다면 그 자료도 함께 내요.'],['7월에 입사하면 세금이 얼마나 되나요?',`연봉 3,600만 원 예시로 그해 총급여 ${wonR(f[2].g)}이면 내야 할 세금은 약 ${wonR(f[2].total)}이에요. 원천징수로 이미 낸 세금이 더 많으면 돌려받아요.`]];}
+  if(k==='card'){const c=cardTable();
+    body=<>
+      <section><h2>연봉 5,000만 원, 1년 카드 사용액별</h2><p>문턱은 총급여의 25%인 <b>{man(c.th)}</b>. 그 밑으로 쓴 금액은 공제가 0원이에요.</p>
+        <T head={['1년 사용액','신용카드만','체크카드·현금영수증만','문턱까지 신용 + 나머지 체크']} rows={c.rows.map(x=>[man(x.u),`${wonR(x.credit)} (공제 ${man(x.creditDed)})`,`${wonR(x.debit)} (공제 ${man(x.debitDed)})`,wonR(x.mix)])}/>
+        <p className="muted small">줄어드는 세금(지방소득세 포함, 카드 공제가 없을 때와 비교). 괄호는 소득에서 빼는 공제액. 기본 한도 연 300만 원(총급여 7,000만 원 넘으면 250만 원) + 전통시장·대중교통 추가 한도가 있어요.</p></section>
+      <section><h2>공제율 정리</h2><ul><li>신용카드 15% · 체크카드·현금영수증 30% · 전통시장·대중교통 40%</li><li>문턱(총급여 25%)은 공제율이 낮은 신용카드부터 채운 것으로 계산해요 — 그래서 문턱까지 신용카드, 넘긴 뒤 체크카드가 유리해요.</li><li>자동차 구입·보험료·세금·공과금·상품권 등은 사용액에서 빠져요.</li></ul></section></>;
+    faq=[['신용카드 소득공제는 얼마나 써야 받나요?',`총급여의 25%를 넘게 쓴 금액부터예요. 연봉 5,000만 원이면 ${man(c.th)}을 넘긴 금액부터 공제돼요.`],['신용카드와 체크카드 중 무엇이 유리한가요?','문턱(총급여 25%)까지는 차이가 없고, 넘긴 뒤에는 체크카드·현금영수증(30%)이 신용카드(15%)의 2배예요.']];}
+  if(k==='dependents'){const d=dependentsTable();
+    body=<>
+      <section><h2>공제받을 수 있는 가족</h2><ul><li><b>나이</b>: 부모 등 직계존속 만 60세 이상, 자녀 만 20세 이하, 형제자매 만 20세 이하 또는 60세 이상. 장애인은 나이 제한 없음.</li><li><b>소득</b>: 연간 소득금액 100만 원 이하(근로소득만 있으면 총급여 500만 원 이하). 배우자도 같은 소득 기준.</li><li>1명당 <b>150만 원</b>을 소득에서 빼요. 만 70세 이상이면 경로우대 100만 원, 장애인이면 200만 원을 더 빼요.</li><li>한 사람은 한 명만 공제받아요(형제·맞벌이 부부가 같은 부모를 함께 넣으면 안 돼요).</li></ul></section>
+      <section><h2>1명 더 넣으면 줄어드는 세금</h2>
+        <T head={['총급여','60세 이상 부모 1명','70세 이상 부모 1명','만 '+KIDS_AGE+'세 이상 자녀 1명']} rows={d.map(x=>[man(x.g),wonR(x.parent),wonR(x.elder),wonR(x.kid)])}/>
+        <p className="muted small">혼자·카드 총급여 30% 기준에서 1명을 더했을 때(지방소득세 포함). 자녀는 인적공제 150만 원 + 자녀세액공제 25만 원.</p></section></>;
+    const f=d.find(x=>x.g===5e7)!;
+    faq=[['부양가족 공제 나이 기준은?','부모 등 직계존속은 만 60세 이상, 자녀는 만 20세 이하예요. 장애인은 나이와 관계없이 넣을 수 있어요.'],['부모님이 연금을 받으면 부양가족이 안 되나요?','연간 소득금액이 100만 원을 넘으면 안 돼요. 연금 종류(국민연금·사적연금 등)에 따라 소득금액 계산이 달라 홈택스 간소화 자료나 회사에 확인하세요.'],['부양가족 1명이면 세금이 얼마나 줄어요?',`연봉 5,000만 원 혼자 기준으로 60세 이상 부모 1명이면 약 ${wonR(f.parent)}, 70세 이상이면 약 ${wonR(f.elder)} 줄어요.`]];}
+  if(k==='medical'){const t=medicalTable();
+    body=<>
+      <section><h2>연봉·본인 의료비별로 줄어드는 세금</h2>
+        <T head={['총급여(3% 문턱)',...t[0].cells.map(c=>`의료비 ${man(c.m)}`)]} rows={t.map(r=>[`${man(r.g)} (${man(r.th)})`,...r.cells.map(c=>c.real<c.credit?`${wonR(c.real)} (계산상 ${wonR(c.credit)})`:wonR(c.real))])}/>
+        <p className="muted small">혼자·카드 총급여 30% 기준, 지방소득세 포함. 의료비 세액공제는 표준세액공제(13만 원) 대신 받는 공제라, 다른 특별공제가 없으면 13만 원보다 적게는 줄지 않아요 — 그래서 문턱을 조금 넘긴 칸은 0원일 수 있어요.</p></section>
+      <section><h2>기준</h2><ul><li>총급여의 3%를 넘게 쓴 금액 × 15%. 난임 시술비 30%, 미숙아·선천성이상아 20%.</li><li>본인·만 65세 이상·장애인·만 6세 이하 가족 의료비는 한도가 없고, 그 밖의 가족은 연 700만 원까지.</li><li>실손보험으로 돌려받은 금액은 빼고 계산해요. 맞벌이는 실제로 낸 사람이 공제받아요.</li><li>간소화 서비스에 없는 안경·콘택트렌즈(1명 50만 원까지)·산후조리원 영수증은 따로 내요.</li></ul></section></>;
+    const m=t.find(x=>x.g===5e7)!;
+    faq=[['의료비 세액공제는 얼마부터 받나요?',`총급여의 3%를 넘게 쓴 금액부터예요. 연봉 5,000만 원이면 ${man(m.th)}을 넘긴 금액의 15%예요.`],['의료비 1,000만 원이면 얼마 돌려받나요?',`연봉 5,000만 원 본인 의료비 1,000만 원이면 세금이 약 ${wonR(m.cells[3].real)} 줄어요(지방소득세 포함, 혼자 기준 어림).`],['실손보험금을 받은 의료비도 공제되나요?','아니요. 실손보험으로 돌려받은 금액은 의료비에서 빼고 계산해요.']];}
+  if(k==='education'){const e=educationTable();
+    body=<>
+      <section><h2>연봉 6,000만 원 예시</h2>
+        <T head={['낸 교육비','계산상 공제','실제로 줄어드는 세금']} rows={e.rows.map(x=>[x.label,wonR(x.credit),wonR(x.real)])}/>
+        <p className="muted small">혼자·카드 총급여 30% 기준, 지방소득세 포함. 교육비 세액공제는 표준세액공제(13만 원) 대신 받는 공제예요.</p></section>
+      <section><h2>기준</h2><ul><li>낸 금액의 15%. 본인은 한도 없음(대학원 포함), 대학생 1명당 연 900만 원, 취학 전 아동·초중고생 1명당 연 300만 원.</li><li>초중고는 학교에 낸 수업료·급식비·교과서·방과후 수업 등. <b>학원비는 취학 전 아동만</b> 돼요.</li><li>교복 구입비(1명 50만 원)·체험학습비(1명 30만 원)는 정해진 한도 안에서. 간소화에 없으면 영수증을 따로 내요.</li><li>장학금·학자금 대출로 낸 금액은 빼요(본인 학자금 대출은 갚을 때 공제).</li></ul></section></>;
+    faq=[['대학생 자녀 등록금은 얼마까지 공제되나요?',`1명당 연 900만 원까지 15%예요. 연봉 6,000만 원이 등록금 1,000만 원을 내면 세금이 약 ${wonR(e.rows[1].real)} 줄어요.`],['초중고 학원비도 교육비 공제가 되나요?','아니요. 학원비는 취학 전 아동만 공제돼요. 초중고는 학교에 낸 교육비만 들어가요.']];}
+  if(k==='donation'){const d=donationTable();
+    body=<>
+      <section><h2>연봉·기부금별로 줄어드는 세금</h2>
+        <T head={['총급여',...d[0].cells.map(c=>`기부 ${man(c.v)}`)]} rows={d.map(r=>[man(r.g),...r.cells.map(c=>c.real<c.credit?`${wonR(c.real)} (계산상 ${wonR(c.credit)})`:wonR(c.real))])}/>
+        <p className="muted small">혼자·카드 총급여 30% 기준, 지방소득세 포함. 기부금 세액공제는 표준세액공제(13만 원) 대신 받는 공제라 적은 기부는 13만 원과 비교돼요.</p></section>
+      <section><h2>기준</h2><ul><li>1,000만 원까지 15%, 넘는 부분은 30%.</li><li>기부금 종류마다 한도가 있어요(예: 종교단체 외 일반 기부금은 소득금액의 30%).</li><li>간소화 서비스에 자료를 내지 않은 단체는 그 단체에서 기부금 영수증을 받아 회사에 내요.</li><li>정치자금·고향사랑기부금은 따로 정한 방식으로 공제돼요 — 홈택스 안내를 확인하세요.</li></ul></section></>;
+    const f=d.find(x=>x.g===5e7)!;
+    faq=[['기부금 세액공제율은?','1,000만 원까지 15%, 넘는 부분은 30%예요.'],['100만 원을 기부하면 얼마나 돌려받나요?',`연봉 5,000만 원 혼자 기준으로 세금이 약 ${wonR(f.cells[1].real)} 줄어요(지방소득세 포함 어림).`]];}
   if(k==='tips'){const t=tips();
     body=<>
       <section><h2>연봉 5,000만 원(혼자, 세금 약 {wonR(t.base)})이 하나씩 해 보면</h2>
