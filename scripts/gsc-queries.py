@@ -12,6 +12,12 @@ site = (sys.argv[1:] or ['job'])[0]
 out = Path(sys.argv[sys.argv.index('--out') + 1]) if '--out' in sys.argv else Path('runtime/gsc')
 cred = service_account.Credentials.from_service_account_info(json.loads(os.environ['GA_SERVICE_ACCOUNT_JSON']), scopes=['https://www.googleapis.com/auth/webmasters.readonly'])
 cred.refresh(Request())
+# --inspect 경로,경로: URL 검사(색인 상태만 — 실적 숫자 아님, 로그에 출력)
+for path in [x for x in (os.environ.get('INSPECT') or '').split(',') if x.strip()]:
+    u = f'https://{site}.guidejung.com{path.strip()}'
+    r = requests.post('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', json={'inspectionUrl': u, 'siteUrl': 'sc-domain:guidejung.com', 'languageCode': 'ko'}, headers={'Authorization': f'Bearer {cred.token}'}, timeout=60)
+    x = r.json().get('inspectionResult', {}).get('indexStatusResult', {}) if r.ok else {}
+    print(f"검사 {path.strip()} | {x.get('verdict', r.status_code)} | {x.get('coverageState', '')} | 마지막 수집 {x.get('lastCrawlTime', '-')[:10]}")
 KST = timezone(timedelta(hours=9))
 end = datetime.now(KST).date() - timedelta(days=2)
 start = end - timedelta(days=27)

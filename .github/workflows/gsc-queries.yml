@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       site: {description: '사이트(예: job)', default: 'job'}
+      inspect: {description: 'URL 검사할 경로(쉼표, 예: /calc/yearend)', required: false}
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,7 @@ jobs:
       - run: pip install -q requests google-auth
       - env:
           GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+          INSPECT: ${{ inputs.inspect }}
         run: python scripts/gsc-queries.py "${{ inputs.site }}" --out private/gsc
       - working-directory: private
         run: |
