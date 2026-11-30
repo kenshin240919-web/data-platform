@@ -2,7 +2,7 @@
 
 1. 병원정보서비스 getHospBasisList (data.go.kr 15001698) — 전국 요양기관 목록(암호화 요양기호 ykiho, 이름, 전화, 좌표).
    30일마다 한 번 전부 받아 국립중앙의료원 hpid와 이름+전화(없으면 이름+좌표 300m)로 맞춤.
-2. 의료기관별상세정보서비스 getDgsbjtInfo2.7 (data.go.kr 15001699) — 기관마다 진료과목별 전문의 수(dgsbjtPrSdrCnt).
+2. 의료기관별상세정보서비스 getDgsbjtInfo2.8 (data.go.kr 15001699) — 기관마다 진료과목별 전문의 수(dgsbjtPrSdrCnt).
    기관당 1회라 하루 MAX_CALLS까지만, 사이트맵 1단계 기관부터, 30일 지난 것은 다시.
 
 결과 runtime/hospital/spec.json {"ykiho": {hpid: ykiho}, "ykiho_at": "YYYY-MM-DD", "spec": {hpid: {"at": "...", "s": {"소아청소년과": 2}}}}
@@ -21,7 +21,7 @@ KST, log, http_json = A.KST, A.log, A.http_json
 FULL = ROOT / 'runtime/hospital/full.json'
 OUT = ROOT / 'runtime/hospital/spec.json'
 BASIS = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList'
-DGSBJT = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.7/getDgsbjtInfo2.7'
+DGSBJT = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8/getDgsbjtInfo2.8'  # 2.7은 폐기(11/30 NO_OPENAPI_SERVICE_ERROR)
 REFRESH_DAYS = 30
 MAX_CALLS = 8000      # 개발계정 하루 10,000회 안에서
 MAX_MINUTES = 50
@@ -114,9 +114,11 @@ def main():
         if code != 200 or not ok:
             fails += 1
             if calls == fails and fails >= 3:
-                log(f'⚠️ 심평원 의료기관별상세정보서비스(getDgsbjtInfo2.7) 호출 실패 — 활용신청(data.go.kr 15001699)이 필요할 수 있어요: {code} {str(d)[:200]}')
+                log(f'⚠️ 심평원 의료기관별상세정보서비스(getDgsbjtInfo2.8) 호출 실패 — 활용신청(data.go.kr 15001699)이 필요할 수 있어요: {code} {str(d)[:200]}')
                 break
             continue
+        if its and calls - fails == 1:
+            log('응답 칸 표본:', json.dumps(its[0], ensure_ascii=False)[:300])
         s = {}
         for it in its:
             try:
