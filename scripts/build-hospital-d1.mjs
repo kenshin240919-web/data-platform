@@ -22,6 +22,10 @@ const rel=f=>relative(ROOT,f).split(sep).join('/');
 const data=JSON.parse(readFileSync(input,'utf8'));
 const items=data.items??[];
 if(!items.length)throw new Error(`no items in ${input}`);
+// 과목별 전문의 수(scripts/collect-hira-spec.py, 심평원) — 있으면 본문에 spec {과목 이름: 명}으로 붙임(바뀐 병원만 다시 올라감).
+const specPath=join(dirname(input),'spec.json');
+if(existsSync(specPath)){const sp=JSON.parse(readFileSync(specPath,'utf8')).spec??{};let n=0;
+  for(const h of items){const x=sp[h.id]?.s;if(x&&Object.keys(x).length){h.spec=x;n++;}}console.log(`전문의 수 붙인 병원 ${n.toLocaleString()}곳`);}
 const s=v=>v===null||v===undefined?'NULL':typeof v==='number'?(Number.isFinite(v)?String(v):'NULL'):`'${String(v).replace(/'/g,"''")}'`;
 const pad=a=>` ${(a??[]).join(' ')} `;
 const CARD=['id','name','div','address','tel','lat','lon','hours','depts','er'];

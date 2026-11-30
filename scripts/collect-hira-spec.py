@@ -1,0 +1,138 @@
+"""과목별 전문의 수 for hospital.guidejung.com (내근처 병원) from 건강보험심사평가원 OpenAPI.
+
+1. 병원정보서비스 getHospBasisList (data.go.kr 15001698) — 전국 요양기관 목록(암호화 요양기호 ykiho, 이름, 전화, 좌표).
+   30일마다 한 번 전부 받아 국립중앙의료원 hpid와 이름+전화(없으면 이름+좌표 300m)로 맞춤.
+2. 의료기관별상세정보서비스 getDgsbjtInfo2.7 (data.go.kr 15001699) — 기관마다 진료과목별 전문의 수(dgsbjtPrSdrCnt).
+   기관당 1회라 하루 MAX_CALLS까지만, 사이트맵 1단계 기관부터, 30일 지난 것은 다시.
+
+결과 runtime/hospital/spec.json {"ykiho": {hpid: ykiho}, "ykiho_at": "YYYY-MM-DD", "spec": {hpid: {"at": "...", "s": {"소아청소년과": 2}}}}
+— scripts/build-hospital-d1.mjs가 병원 본문에 spec으로 붙임. 활용신청이 안 돼 있거나 API가 막히면 경고만 남기고 끝(수집 작업은 계속).
+Usage: DATA_GO_KR_KEY=... python scripts/collect-hira-spec.py
+"""
+import importlib.util, json, math, os, re, time, urllib.parse
+from datetime import datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location('academy', ROOT / 'scripts/collect-academy.py')
+A = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(A)
+KST, log, http_json = A.KST, A.log, A.http_json
+FULL = ROOT / 'runtime/hospital/full.json'
+OUT = ROOT / 'runtime/hospital/spec.json'
+BASIS = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList'
+DGSBJT = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.7/getDgsbjtInfo2.7'
+REFRESH_DAYS = 30
+MAX_CALLS = 8000      # 개발계정 하루 10,000회 안에서
+MAX_MINUTES = 50
+
+
+def items_of(d):
+    body = d.get('response', {}).get('body', {}) if isinstance(d, dict) else {}
+    it = (body.get('items') or {})
+    it = it.get('item', []) if isinstance(it, dict) else it or []
+    return ([it] if isinstance(it, dict) else it), int(body.get('totalCount') or 0), 'items' in body
+
+
+def norm(name):
+    return re.sub(r'[\s()\[\]·.,-]', '', str(name or '')).lower()
+
+
+def digits(t):
+    return re.sub(r'\D', '', str(t or ''))
+
+
+def basis(key):
+    rows, page, total = [], 1, None
+    while total is None or (page - 1) * 1000 < total:
+        qs = urllib.parse.urlencode({'serviceKey': key, 'pageNo': page, 'numOfRows': 1000, '_type': 'json'})
+        st, d = http_json(f'{BASIS}?{qs}', timeout=120)
+        its, total, ok = items_of(d)
+        if st != 200 or not ok:
+            return None, f'{st} {str(d)[:200]}'
+        rows += its
+        page += 1
+        if not total:
+            break
+    return rows, None
+
+
+def match(hospitals, rows):
+    by_tel, by_name = {}, {}
+    for r in rows:
+        n = norm(r.get('yadmNm'))
+        by_tel[(n, digits(r.get('telno')))] = r['ykiho']
+        by_name.setdefault(n, []).append(r)
+    out = {}
+    for h in hospitals:
+        n = norm(h['name'])
+        y = by_tel.get((n, digits(h.get('tel')))) if h.get('tel') else None
+        if not y and h.get('lat') is not None:
+            best = None
+            for r in by_name.get(n, []):
+                try:
+                    lat, lon = float(r['YPos']), float(r['XPos'])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                d = math.hypot(lat - h['lat'], (lon - h['lon']) * math.cos(math.radians(lat))) * 111
+                if d < 0.3 and (best is None or d < best[0]):
+                    best = (d, r['ykiho'])
+            y = best and best[1]
+        if y:
+            out[h['id']] = y
+    return out
+
+
+def main():
+    key = os.environ.get('DATA_GO_KR_KEY', '').strip()
+    if not key or not FULL.exists():
+        log('전문의 수: 키나 runtime/hospital/full.json이 없어 건너뜀')
+        return
+    today = datetime.now(KST).date()
+    hospitals = json.loads(FULL.read_text(encoding='utf-8'))['items']
+    st = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {'ykiho': {}, 'ykiho_at': None, 'spec': {}}
+    if not st.get('ykiho_at') or today - datetime.fromisoformat(st['ykiho_at']).date() >= timedelta(days=REFRESH_DAYS):
+        rows, err = basis(key)
+        if rows is None:
+            log(f'⚠️ 심평원 병원정보서비스(getHospBasisList) 호출 실패 — 활용신청(data.go.kr 15001698)이 필요할 수 있어요: {err}')
+            if not st['ykiho']:
+                return
+        else:
+            st['ykiho'], st['ykiho_at'] = match(hospitals, rows), today.isoformat()
+            log(f'심평원 기관 {len(rows):,}곳 → 우리 병원 {len(st["ykiho"]):,}/{len(hospitals):,}곳 맞춤')
+    old = (today - timedelta(days=REFRESH_DAYS)).isoformat()
+    todo = sorted((h for h in hospitals if h['id'] in st['ykiho'] and (st['spec'].get(h['id']) or {}).get('at', '') < old),
+                  key=lambda h: (h.get('stage', 3), h['id'] in st['spec']))
+    t0, calls, fails = time.time(), 0, 0
+    for h in todo:
+        if calls >= MAX_CALLS or time.time() - t0 > MAX_MINUTES * 60:
+            break
+        qs = urllib.parse.urlencode({'serviceKey': key, 'ykiho': st['ykiho'][h['id']], 'numOfRows': 100, '_type': 'json'})
+        code, d = http_json(f'{DGSBJT}?{qs}', timeout=30, tries=2)
+        calls += 1
+        its, _, ok = items_of(d)
+        if code != 200 or not ok:
+            fails += 1
+            if calls == fails and fails >= 3:
+                log(f'⚠️ 심평원 의료기관별상세정보서비스(getDgsbjtInfo2.7) 호출 실패 — 활용신청(data.go.kr 15001699)이 필요할 수 있어요: {code} {str(d)[:200]}')
+                break
+            continue
+        s = {}
+        for it in its:
+            try:
+                c = int(it.get('dgsbjtPrSdrCnt') or 0)
+            except (TypeError, ValueError):
+                c = 0
+            name = str(it.get('dgsbjtCdNm') or '').strip()
+            if c > 0 and name:
+                s[name] = c
+        st['spec'][h['id']] = {'at': today.isoformat(), 's': s}
+        if calls % 500 == 0:
+            OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    have = sum(1 for v in st['spec'].values() if v['s'])
+    log(f'전문의 수: 오늘 {calls:,}회 호출(실패 {fails:,}) · 받은 병원 {len(st["spec"]):,}곳(전문의 있는 곳 {have:,}) · 남은 {max(0, len(todo) - calls):,}곳')
+
+
+if __name__ == '__main__':
+    main()

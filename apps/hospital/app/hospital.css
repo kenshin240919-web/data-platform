@@ -44,3 +44,17 @@
 .hp-situ{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.hp-situ a{display:flex;gap:10px;align-items:center;padding:14px;border:1px solid var(--line,#e5e7eb);border-radius:14px;color:inherit;text-decoration:none;background:white}.hp-situ a>span:first-child{font-size:26px}.hp-situ b{display:block}.hp-situ small{display:block;color:var(--muted);font-size:13px}
 @media (max-width:760px){.hp-situ{grid-template-columns:1fr}}
 .hp-table{width:100%;border-collapse:collapse;font-size:.95rem}.hp-table th,.hp-table td{padding:8px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:right}.hp-table th:first-child,.hp-table td:first-child{text-align:left}.hp-table th{color:var(--muted);font-weight:600}
+/* 11/30: 119 버튼·접속 위치 줄·응급실 시도 접기·휴대폰 '이럴 땐 여기로' 한 줄 */
+.hp-119{display:block;text-align:center;background:#e03131;color:white;font-weight:800;font-size:20px;border-radius:14px;padding:16px;margin:12px 0;text-decoration:none}
+.hp-119.small{display:inline-block;font-size:15px;padding:8px 14px;border-radius:10px;margin:0 0 8px}
+.hp-where{font-size:17px;margin:12px 0 6px}.hp-where b{color:var(--hp)}.hp-where button,.hp-where a{font:inherit;font-size:15px;color:var(--hp);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.hp-er-sido{border-bottom:1px solid var(--line,#e5e7eb);padding:10px 0}.hp-er-sido summary{cursor:pointer;font-weight:700;font-size:17px}.hp-er-sido ul{margin:10px 0 0}
+.hp-symptom td,.hp-symptom th{vertical-align:top}.hp-symptom a{color:var(--hp);font-weight:700;white-space:nowrap}
+@media (max-width:576px){
+  .hp-situ-wrap{margin:10px 0 4px}.hp-situ-wrap h2{font-size:15px;margin:0 0 6px}
+  .hp-situ-wrap .hp-situ{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .hp-situ-wrap .hp-situ::-webkit-scrollbar{display:none}
+  .hp-situ-wrap .hp-situ a{flex:0 0 auto;padding:8px 12px;border-radius:999px;gap:6px}.hp-situ-wrap .hp-situ a>span:first-child{font-size:18px}
+  .hp-situ-wrap .hp-situ b{font-size:14px;white-space:nowrap}.hp-situ-wrap .hp-situ small{display:none}
+}
+.hp-spec{margin:8px 0 0;font-size:15px}.hp-spec b{color:var(--hp)}

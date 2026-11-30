@@ -181,7 +181,7 @@ function searchPlaces(q:string){
     new Promise<Hit[]>(ok=>new S.Places().keywordSearch(q,(r,st)=>ok(st===S.Status.OK?r.map(x=>({name:x.place_name,addr:x.road_address_name||x.address_name,lat:+x.y,lon:+x.x})):[]),{size:5})),
   ])).then(([a,b])=>{const seen=new Set<string>();return [...a,...b].filter(h=>h.lat>33&&h.lat<39&&h.lon>124&&h.lon<132&&!seen.has(h.name)&&!!seen.add(h.name)).slice(0,6);});
 }
-function PickBox({onClose}:{onClose:()=>void}){
+export function PickBox({onClose}:{onClose:()=>void}){
   const [q,setQ]=useState(''),[hits,setHits]=useState<Hit[]|null>(null),[busy,setBusy]=useState(false),[err,setErr]=useState('');
   const go=(e:{preventDefault:()=>void})=>{e.preventDefault();const t=q.trim();if(!t)return;setBusy(true);setErr('');
     searchPlaces(t).then(h=>{setHits(h);if(!h.length)setErr('찾지 못했어요. 동·읍·면 이름이나 도로명 주소로 다시 찾아 보세요.');},()=>setErr('지금은 검색할 수 없어요. 잠시 뒤 다시 해 주세요.')).finally(()=>setBusy(false));};
@@ -195,7 +195,7 @@ function PickBox({onClose}:{onClose:()=>void}){
   </form>;
 }
 /** 카카오 키가 있는 사이트에서만(키는 사이트 주소마다 등록). 서버 렌더와 어긋나지 않게 화면에 붙은 뒤에 판단. */
-function useCanPick(){const [c,setC]=useState(false);useEffect(()=>setC(!!kakaoKey()),[]);return c;}
+export function useCanPick(){const [c,setC]=useState(false);useEffect(()=>setC(!!kakaoKey()),[]);return c;}
 
 const ago=(at?:number)=>{if(!at)return '';const m=Math.round((Date.now()-at)/60e3);return m<1?'방금':`${m}분 전`;};
 const accText=(m?:number)=>m==null?'':m<1000?`오차 약 ${m<20?Math.max(5,Math.round(m/5)*5):Math.round(m/10)*10}m`:`오차 약 ${(m/1000).toFixed(1)}km`;

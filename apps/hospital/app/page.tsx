@@ -11,6 +11,7 @@ export const metadata:Metadata={alternates:{canonical:'/'}};
 const SITU:[string,string,string,string,string][]=[
   ['🧒','밤·주말 소아과','지금 진료 중·야간·일요일 소아청소년과','/kids','kids'],
   ['🚑','응급실 남은 병상','가까운 응급실 실시간 병상','/er','er'],
+  ['🩺','어느 과로 가야 할까?','증상별로 보통 가는 진료과','/symptom','symptom'],
   ['📅','일요일에 여는 병원','일요일 진료 시간이 있는 곳','/search?cond=sunday','sunday'],
   ['🦷','주말 치과','일요일에 진료하는 치과','/search?dept=dental&cond=sunday','dental'],
   ['🎌','공휴일 진료','공휴일 진료 시간이 있는 곳','/search?cond=holiday','holiday'],
@@ -21,9 +22,10 @@ export default function Home(){
   return <div className="page hp-home">
     <section className="hp-hero"><h1>지금 진료하는 병원 어디?</h1>
       <p><b>지금 진료 중</b>인 병원을 과목별로 가까운 순으로</p></section>
+    {/* 11/30: 휴대폰에서 히어로 바로 아래 한 줄(가로로 밀기) — 첫 화면 높이는 그대로, 바로 누를 곳을 먼저 */}
+    <section className="hp-situ-wrap"><h2>이럴 땐 여기로</h2><div className="hp-situ">{SITU.map(([icon,t,d,href,key])=><a key={href} href={href} data-ev={`hp_situ_${key}`}><span aria-hidden="true">{icon}</span><span><b>{t}</b><small>{d}</small></span></a>)}</div></section>
     <NearNow/>
     <FavList/>
-    <section><h2>이럴 땐 여기로</h2><div className="hp-situ">{SITU.map(([icon,t,d,href,key])=><a key={href} href={href} data-ev={`hp_situ_${key}`}><span aria-hidden="true">{icon}</span><span><b>{t}</b><small>{d}</small></span></a>)}</div></section>
     {/* 전국 수치(검색엔진·AI 답변용): 첫 화면을 가볍게 하려고 히어로에서 3초 답 아래로 내림(10/29 사용자) */}
     <p className="muted small gj-facts">전국 병·의원 <b>{n(status.count)}곳</b>의 요일별 진료 시간으로 <b>지금 진료 중</b>인 곳을 과목별로 가까운 순으로 보여 드려요. 야간 {n(cond.night)}곳 · 일요일 {n(cond.sun)}곳 · 공휴일 {n(cond.hol)}곳 · 응급실 {n(erCount)}곳.</p>
     <section><h2>과목별 병원 (전국)</h2><div className="hp-dept-grid">{MAIN_DEPTS.map(k=><Link key={k} href={`/search?dept=${k}`}><span aria-hidden="true">{DEPT_ICON[k]}</span><b>{DEPTS[k]}</b><small>{n(nation[k]??0)}곳</small></Link>)}</div>
