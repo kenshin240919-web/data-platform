@@ -51,6 +51,35 @@ def get(path, params=None):
 CUR = {'code': None}
 
 
+def soft(path):
+    """실패해도 멈추지 않는 GET(정책 문제·알림은 없어도 보고서는 씀)."""
+    try:
+        r = S.get(f'{API}/{path}', timeout=60)
+        return r.json() if r.status_code == 200 else {'_error': r.status_code}
+    except requests.RequestException as e:
+        return {'_error': str(e)[:80]}
+
+
+def restriction(acc):
+    """12/1: 무효 트래픽 광고 게재 제한(11/30~) 상태 — 정책 문제(policyIssues)와 계정 알림(alerts)에서 제한·무효 트래픽 관련만.
+    돌려줌: (제한 중인지 True/False/None(모름), 줄 목록)."""
+    issues, alerts = soft(f'{acc}/policyIssues'), soft(f'{acc}/alerts')
+    lines, hit = [], False
+    for i in issues.get('policyIssues', []):
+        act = i.get('action', '')
+        hit |= act in ('AD_SERVING_RESTRICTED', 'AD_SERVING_DISABLED')
+        lines.append(f'정책 문제: {act} · {", ".join(i.get("topics", [])) or i.get("entityType", "")} · 처음 {i.get("firstDetectedDate", {})}')
+    for a in alerts.get('alerts', []):
+        msg = a.get('message', '')
+        if any(w in msg.lower() for w in ('invalid', '무효', 'limit', '제한', 'restrict')):
+            hit = True
+            lines.append(f'알림({a.get("severity", "")}): {msg[:160]}')
+    known = '_error' not in issues or '_error' not in alerts
+    if not known:
+        lines.append(f'정책 문제·알림을 읽지 못함 ({issues.get("_error")}, {alerts.get("_error")})')
+    return (hit if known else None), lines
+
+
 def report(acc, start, end, dims, metrics=METRICS):
     p = [('dateRange', 'CUSTOM'),
          ('startDate.year', start.year), ('startDate.month', start.month), ('startDate.day', start.day),
@@ -186,6 +215,10 @@ def main():
             print('  ', d)
         units, _ = report(acc, start, end, ['AD_UNIT_NAME'], ['IMPRESSIONS'])
         print(f'광고 단위 행 {len(units)}개 — 연결 정상(숫자는 출력하지 않음)')
+        on, lines = restriction(acc)
+        print(f'게재 제한 확인: {"제한 중" if on else "제한 없음" if on is False else "모름"}')
+        for x in lines:
+            print('  ', x)
         return
     if '--out' not in sys.argv:
         sys.exit('--out DIR 필요(비공개 저장소 폴더)')
