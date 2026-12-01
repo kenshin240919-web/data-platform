@@ -27,6 +27,7 @@ const specPath=join(dirname(input),'spec.json');
 if(existsSync(specPath)){const sp=JSON.parse(readFileSync(specPath,'utf8')).spec??{};let n=0;
   for(const h of items){const x=sp[h.id]?.s;if(x&&Object.keys(x).length){h.spec=x;n++;}}console.log(`전문의 수 붙인 병원 ${n.toLocaleString()}곳`);
   // 의료장비·특수진료 실시기관(병원급) — 눈에 띄는 장비만 eqp {장비 이름: 대수}, 특수진료 sp [이름]
+  const urls=JSON.parse(readFileSync(specPath,'utf8')).url??{};for(const h of items)if(urls[h.id])h.home=urls[h.id];
   const eq=JSON.parse(readFileSync(specPath,'utf8')).eqp??{};const KEEP=/Gamma|Cyber|양성자|ECMO|MRI|PET|^CT$|인공신장기|인큐베이터|쇄석기|로봇/i;let m=0;
   for(const h of items){const e=eq[h.id];if(!e)continue;const o=Object.fromEntries(Object.entries(e.o??{}).filter(([k])=>KEEP.test(k)));
     if(Object.keys(o).length||e.sp?.length){h.eqp=o;h.sp=e.sp??[];m++;}}console.log(`의료장비·특수진료 붙인 병원 ${m.toLocaleString()}곳`);}

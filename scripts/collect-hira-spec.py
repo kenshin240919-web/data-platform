@@ -62,10 +62,12 @@ def basis(key):
 
 
 def match(hospitals, rows):
-    by_tel, by_name = {}, {}
+    by_tel, by_name, url_of = {}, {}, {}
     for r in rows:
         n = norm(r.get('yadmNm'))
         by_tel[(n, digits(r.get('telno')))] = r['ykiho']
+        if str(r.get('hospUrl') or '').startswith('http'):
+            url_of[r['ykiho']] = str(r['hospUrl']).strip()
         by_name.setdefault(n, []).append(r)
     out = {}
     for h in hospitals:
@@ -84,7 +86,7 @@ def match(hospitals, rows):
             y = best and best[1]
         if y:
             out[h['id']] = y
-    return out
+    return out, {h: url_of[y] for h, y in out.items() if y in url_of}
 
 
 def main():
@@ -95,15 +97,15 @@ def main():
     today = datetime.now(KST).date()
     hospitals = json.loads(FULL.read_text(encoding='utf-8'))['items']
     st = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {'ykiho': {}, 'ykiho_at': None, 'spec': {}}
-    if not st.get('ykiho_at') or today - datetime.fromisoformat(st['ykiho_at']).date() >= timedelta(days=REFRESH_DAYS):
+    if 'url' not in st or not st.get('ykiho_at') or today - datetime.fromisoformat(st['ykiho_at']).date() >= timedelta(days=REFRESH_DAYS):
         rows, err = basis(key)
         if rows is None:
             log(f'⚠️ 심평원 병원정보서비스(getHospBasisList) 호출 실패 — 활용신청(data.go.kr 15001698)이 필요할 수 있어요: {err}')
             if not st['ykiho']:
                 return
         else:
-            st['ykiho'], st['ykiho_at'] = match(hospitals, rows), today.isoformat()
-            log(f'심평원 기관 {len(rows):,}곳 → 우리 병원 {len(st["ykiho"]):,}/{len(hospitals):,}곳 맞춤')
+            (st['ykiho'], st['url']), st['ykiho_at'] = match(hospitals, rows), today.isoformat()
+            log(f'심평원 기관 {len(rows):,}곳 → 우리 병원 {len(st["ykiho"]):,}/{len(hospitals):,}곳 맞춤 · 홈페이지 {len(st["url"]):,}곳')
     old = (today - timedelta(days=REFRESH_DAYS)).isoformat()
     todo = sorted((h for h in hospitals if h['id'] in st['ykiho'] and (st['spec'].get(h['id']) or {}).get('at', '') < old),
                   key=lambda h: (h.get('stage', 3), h['id'] in st['spec']))

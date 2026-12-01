@@ -7,8 +7,9 @@ import weatherRegions from '../../weather/data/regions.json';
 import {CONDITIONS,DAY_LABEL,deptLabel,esc,eun,hm,hospitalPath,km,kstNow,n,SITE,statusOf,weekLine,type Card,type Hospital} from '../lib/fmt';
 import {actionsHtml} from '../../../packages/ui/src/actions';
 import {blockBot} from '../../../packages/ui/src/bot';
+import {docsHtml,docsOf,joinRoute,type Doc} from './join';
 
-interface Env{ASSETS:Fetcher;DB:D1Database;CACHE:KVNamespace;DATA_GO_KR_KEY?:string}
+interface Env{ASSETS:Fetcher;DB:D1Database;CACHE:KVNamespace;DATA_GO_KR_KEY?:string;ADMIN_TOKEN?:string}
 const json=(d:unknown,status=200,maxAge=60)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, max-age=${maxAge}`,'access-control-allow-origin':'*'}});
 const distKm=(aLat:number,aLon:number,bLat:number,bLon:number)=>{const r=Math.PI/180,dLat=(bLat-aLat)*r,dLon=(bLon-aLon)*r;const h=Math.sin(dLat/2)**2+Math.cos(aLat*r)*Math.cos(bLat*r)*Math.sin(dLon/2)**2;return 12742*Math.asin(Math.sqrt(h));};
 const num=(v:string|null)=>v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -102,7 +103,7 @@ function connectHtml(h:Hospital){
 // 이 병원만의 내용(구글은 틀만 같고 데이터만 바뀐 페이지를 색인하지 않음): 평일 마감·일주일 진료 시간을 같은 시군구·같은 과목과
 // 비교, 반경 1km 같은 과목, 진료 뒤 갈 곳(가까운 약국·응급실·공영주차장). 계산은 collect-hospital.py enrich·region_stats.
 type Near={id:string;name:string;m:number};
-type HospitalX=Hospital&{spec?:Record<string,number>;eqp?:Record<string,number>;sp?:string[];dept?:string|null;wk_close?:number|null;week_h?:number;around?:{n:number;same:number;sun:number;night:number}|null;
+type HospitalX=Hospital&{spec?:Record<string,number>;eqp?:Record<string,number>;sp?:string[];home?:string;dept?:string|null;wk_close?:number|null;week_h?:number;around?:{n:number;same:number;sun:number;night:number}|null;
   pharm?:(Near&{after:boolean})[];er_near?:Near|null;park?:(Near&{free:boolean})|null};
 type DeptStats={n:number;c25:number|null;c50:number|null;c75:number|null;week:number|null;sat:number;sun:number;hol:number;night:number};
 const hhmm=(v:number)=>hm(String(v).padStart(4,'0'));
@@ -163,7 +164,7 @@ function eqpHtml(h:HospitalX){const e=Object.entries(h.eqp??{}).sort((a,b)=>b[1]
   return (e.length?`<p class="hp-spec">🩻 장비 ${e.map(([k,c])=>`${esc(EQ_NAME(k))} <b>${c}대</b>`).join(' · ')}</p>`:'')+
     (sp.length?`<details class="hp-sp"><summary>🏥 특수진료·시범기관 ${sp.length}가지</summary><p>${sp.map(esc).join(' · ')}</p></details>`:'')+
     (e.length||sp.length?`<p class="muted small">장비·특수진료: 건강보험심사평가원</p>`:'');}
-function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof insight>){
+function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof insight>,docs:Doc[]=[]){
   const now=kstNow(),s=statusOf(h,now),todayKey=now.holiday?'8':now.day;
   const depts=h.depts.map(deptLabel);
   const faq:[string,string][]=([
@@ -194,6 +195,7 @@ ${nextHtml(h,nearby,depts)}
 <div class="hp-actions">${h.tel?`<a href="tel:${esc(h.tel.replace(/[^0-9]/g,''))}">📞 전화하기</a>`:''}${map?`<a class="sub" href="${esc(map)}" rel="noopener" target="_blank">🧭 길찾기</a>`:''}<a class="sub" href="https://map.naver.com/p/search/${encodeURIComponent(`${h.name} ${h.region_name.split(' ').slice(-1)[0]}`)}" rel="noopener" target="_blank" data-ev="hp_naver_reserve">📅 네이버에서 예약 찾기</a></div>
 <section><h2>요일별 진료 시간</h2><table class="hp-hours"><tbody>${days.map(d=>{const x=h.hours[d];return `<tr${d===todayKey?' class="today"':''}><th>${DAY_LABEL[d]}${d===todayKey?' (오늘)':''}</th><td>${x?`${esc(hm(x[0]))} ~ ${esc(hm(x[1]))}`:'<span class="muted">휴진</span>'}</td></tr>`;}).join('')}</tbody></table>
 <p class="muted small">병원이 국립중앙의료원에 신고한 시간입니다. 점심시간·접수 마감·임시 휴진은 다를 수 있으니 가기 전에 전화로 확인하세요.</p></section>
+${docsHtml(h.id,h.name,docs,(h as HospitalX).home??null)}
 ${ins.top}
 ${h.info||h.note?`<section><h2>병원 안내</h2>${h.info?`<p>${esc(h.info)}</p>`:''}${h.note?`<p class="muted">${esc(h.note)}</p>`:''}</section>`:''}
 ${ins.bottom}
@@ -218,6 +220,7 @@ async function detail(id:string,url:URL,env:Env,ctx:ExecutionContext){
   const dept=h.dept??h.depts.find(d=>d!=='internal')??h.depts[0]??null;
   let nearby:Card[]=[];
   if(h.lat!=null){nearby=(await near(env,h.lat,h.lon!,5,dept,'open',6,h.id)).items;if(!nearby.length)nearby=(await near(env,h.lat,h.lon!,3,dept,null,6,h.id)).items;}
+  const docs=await docsOf(env,h.id);
   const bed=h.er&&h.sido?(await bedsOf(env,ctx,h.sido))[h.id]??null:null;
   const title=`${h.name} 진료 시간·지금 진료 중 | 내근처 병원`;
   const desc=`${h.region_name} ${h.name}(${[h.div,...[...new Set([dept,...h.depts].filter(Boolean) as string[])].slice(0,3).map(deptLabel)].filter(Boolean).join('·')}). ${ins.desc}. ${weekLine(h)}${h.hours['8']?` · 공휴일 ${hm(h.hours['8'][0])}~${hm(h.hours['8'][1])}`:''}. ${h.tel??''}`.replace(/\s+/g,' ').trim().slice(0,160);
@@ -228,7 +231,7 @@ async function detail(id:string,url:URL,env:Env,ctx:ExecutionContext){
     .replace(/<link rel="canonical" href="[^"]*"\/?>/,'')
     .replace(/<meta property="og:[^"]*" content="[^"]*"\/?>/g,'').replace(/<meta name="twitter:[^"]*" content="[^"]*"\/?>/g,'')
     .replace('</head>',`<link rel="canonical" href="${canonical}"/><meta property="og:title" content="${esc(title)}"/><meta property="og:description" content="${esc(desc)}"/><meta property="og:url" content="${canonical}"/><meta property="og:image" content="${SITE}/og.png?v=2"/><meta property="og:site_name" content="내근처 병원"/><meta property="og:locale" content="ko_KR"/><meta name="twitter:card" content="summary_large_image"/></head>`)
-    .replace(/<div id="hospital-detail">HOSPITAL_DETAIL<\/div>/,detailHtml(h,nearby,bed,ins))
+    .replace(/<div id="hospital-detail">HOSPITAL_DETAIL<\/div>/,detailHtml(h,nearby,bed,ins,docs))
     .replace('</body>',AD_FILL+'</body>');
   const res=new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=300'}});
   ctx.waitUntil(caches.default.put(key,res.clone()));
@@ -283,6 +286,7 @@ export default {
         return new Response(JSON.stringify(Number.isFinite(lat)&&Number.isFinite(lon)&&cf.country==='KR'?{lat,lon,city:cf.city??''}:{}),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store'}});}
       if(url.pathname==='/api/status'){const s=await env.DB.prepare("SELECT value FROM meta WHERE key='status'").first<{value:string}>().catch(()=>null);
         return json({status:s?JSON.parse(s.value):null,version:await version(env),now:kstNow(),key:!!env.DATA_GO_KR_KEY,conditions:Object.keys(CONDITIONS)},200,60);}
+      const j=await joinRoute(req,url,env);if(j)return j;
       if(url.pathname.startsWith('/api/'))return json({error:'not found'},404,3600);
       const m=url.pathname.match(/^\/hospital\/([0-9A-Z]{5,12})\/?$/);
       if(m){const res=await detail(m[1],url,env,ctx);if(res)return res;}

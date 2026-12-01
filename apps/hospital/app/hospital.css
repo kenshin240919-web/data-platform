@@ -59,3 +59,11 @@
 }
 .hp-spec{margin:8px 0 0;font-size:15px}.hp-spec b{color:var(--hp)}
 .hp-sp{margin:6px 0 0;font-size:14px}.hp-sp summary{cursor:pointer;color:var(--hp)}
+.hp-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.hp-doc{display:flex;gap:12px;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:12px}
+.hp-doc img,.hp-doc-ph{width:96px;height:120px;object-fit:cover;border-radius:8px;flex:none;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:40px}
+.hp-doc p{margin:4px 0}.hp-doc-f span{display:inline-block;font-size:13px;background:#eef6ff;color:var(--hp);border-radius:999px;padding:2px 8px;margin:2px 4px 0 0}
+.hp-doc-del{font-size:12px;background:none;border:0;color:#9ca3af;padding:4px 0;cursor:pointer;text-decoration:underline}
+.hp-doc-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0}.hp-doc-links a{font-weight:600}
+.hp-join fieldset{border:1px solid var(--line,#e5e7eb);border-radius:12px;margin:12px 0;padding:12px}.hp-join label{display:block;margin:8px 0;font-weight:600}
+.hp-join input:not([type=checkbox]),.hp-join textarea{display:block;width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;font-weight:400}
+.hp-join-agree{font-weight:400!important}.hp-join-err{color:#dc2626;font-weight:600}.hp-join button[type=submit]{background:var(--hp);color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:16px;font-weight:700}

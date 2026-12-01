@@ -47,3 +47,8 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: printf '%s' "$DATA_GO_KR_KEY" | npx wrangler secret put DATA_GO_KR_KEY -c apps/hospital/wrangler.jsonc
+      - name: 의료진 등록 관리 토큰
+        env:
+          ADMIN_TOKEN: ${{ secrets.HOSPITAL_ADMIN_TOKEN }}
+        if: env.ADMIN_TOKEN != ''
+        run: printf '%s' "$ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN -c apps/hospital/wrangler.jsonc
