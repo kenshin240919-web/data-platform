@@ -26,6 +26,7 @@ DTL = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8'
 BIG = {'병원', '종합병원', '상급종합병원'}  # 의료장비·특수진료는 병원급만(의원은 거의 없음)
 DGSBJT = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8/getDgsbjtInfo2.8'  # 2.7은 폐기(11/30 NO_OPENAPI_SERVICE_ERROR)
 REFRESH_DAYS = 30
+ASM = 'https://apis.data.go.kr/B551182/hospAsmInfoService1/getHospAsmInfo1'  # 병원평가정보서비스(data.go.kr 15094093)
 MAX_CALLS = 8000      # 개발계정 하루 10,000회 안에서
 MAX_MINUTES = 50
 WORKERS = 8
@@ -89,6 +90,39 @@ def match(hospitals, rows):
     return out, {h: url_of[y] for h, y in out.items() if y in url_of}
 
 
+def asm(key, st, hospitals, today):
+    """병원평가 등급 — 전체 목록을 1,000줄씩(평가는 1년에 한두 번 바뀌어 7일마다). st['asm'] = {hpid: {'01': 1, ...}} (1~5등급만)."""
+    if st.get('asm_at') and today - datetime.fromisoformat(st['asm_at']).date() < timedelta(days=7):
+        return 0
+    by_y = {y: h for h, y in st['ykiho'].items()}
+    by_n = {}  # ykiho가 서비스마다 다를 때를 대비해 이름이 하나뿐인 곳은 이름으로도
+    for h in hospitals:
+        by_n.setdefault(norm(h['name']), []).append(h['id'])
+    rows, page, total, calls = [], 1, None, 0
+    while total is None or (page - 1) * 1000 < total:
+        qs = urllib.parse.urlencode({'serviceKey': key, 'pageNo': page, 'numOfRows': 1000, '_type': 'json'})
+        code, d = http_json(f'{ASM}?{qs}', timeout=120, tries=3)
+        calls += 1
+        its, total, ok = items_of(d)
+        if code != 200 or not ok:
+            log(f'⚠️ 심평원 병원평가정보서비스 호출 실패 — 활용신청(data.go.kr 15094093) 확인: {code} {str(d)[:200]}')
+            return calls
+        rows += its
+        page += 1
+        if not total:
+            break
+    out = {}
+    for r in rows:
+        g = {k[6:]: int(v) for k, v in r.items() if k.startswith('asmGrd') and re.fullmatch(r'[1-5]', str(v).strip())}
+        same = by_n.get(norm(r.get('yadmNm')), [])
+        h = by_y.get(r.get('ykiho')) or (same[0] if len(same) == 1 else None)
+        if g and h:
+            out[h] = g
+    st['asm'], st['asm_at'] = out, today.isoformat()
+    log(f'병원평가: 심평원 {len(rows):,}곳({calls}회) → 등급 있는 우리 병원 {len(out):,}곳 · 1등급 항목 있는 곳 {sum(1 for g in out.values() if 1 in g.values()):,}')
+    return calls
+
+
 def main():
     key = os.environ.get('DATA_GO_KR_KEY', '').strip()
     if not key or not FULL.exists():
@@ -107,9 +141,10 @@ def main():
             (st['ykiho'], st['url']), st['ykiho_at'] = match(hospitals, rows), today.isoformat()
             log(f'심평원 기관 {len(rows):,}곳 → 우리 병원 {len(st["ykiho"]):,}/{len(hospitals):,}곳 맞춤 · 홈페이지 {len(st["url"]):,}곳')
     old = (today - timedelta(days=REFRESH_DAYS)).isoformat()
+    calls0_asm = asm(key, st, hospitals, today)
     todo = sorted((h for h in hospitals if h['id'] in st['ykiho'] and (st['spec'].get(h['id']) or {}).get('at', '') < old),
                   key=lambda h: (h.get('stage', 3), h['id'] in st['spec']))
-    t0, calls, fails = time.time(), 0, 0
+    t0, calls, fails = time.time(), calls0_asm, 0
 
     def eqp(h):
         out = {}

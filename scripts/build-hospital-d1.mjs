@@ -30,7 +30,9 @@ if(existsSync(specPath)){const sp=JSON.parse(readFileSync(specPath,'utf8')).spec
   const urls=JSON.parse(readFileSync(specPath,'utf8')).url??{};for(const h of items)if(urls[h.id])h.home=urls[h.id];
   const eq=JSON.parse(readFileSync(specPath,'utf8')).eqp??{};const KEEP=/Gamma|Cyber|양성자|ECMO|MRI|PET|^CT$|인공신장기|인큐베이터|쇄석기|로봇/i;let m=0;
   for(const h of items){const e=eq[h.id];if(!e)continue;const o=Object.fromEntries(Object.entries(e.o??{}).filter(([k])=>KEEP.test(k)));
-    if(Object.keys(o).length||e.sp?.length){h.eqp=o;h.sp=e.sp??[];m++;}}console.log(`의료장비·특수진료 붙인 병원 ${m.toLocaleString()}곳`);}
+    if(Object.keys(o).length||e.sp?.length){h.eqp=o;h.sp=e.sp??[];m++;}}console.log(`의료장비·특수진료 붙인 병원 ${m.toLocaleString()}곳`);
+  // 심평원 병원평가 등급 grd {항목 코드: 1~5} (apps/hospital/lib/grade.ts)
+  const asm=JSON.parse(readFileSync(specPath,'utf8')).asm??{};let g=0;for(const h of items)if(asm[h.id]){h.grd=asm[h.id];g++;}console.log(`평가 등급 붙인 병원 ${g.toLocaleString()}곳`);}
 const s=v=>v===null||v===undefined?'NULL':typeof v==='number'?(Number.isFinite(v)?String(v):'NULL'):`'${String(v).replace(/'/g,"''")}'`;
 const pad=a=>` ${(a??[]).join(' ')} `;
 const CARD=['id','name','div','address','tel','lat','lon','hours','depts','er'];

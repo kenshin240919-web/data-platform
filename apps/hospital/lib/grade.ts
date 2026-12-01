@@ -1,0 +1,26 @@
+// 건강보험심사평가원 병원평가 항목(병원평가정보서비스 getHospAsmInfo1의 asmGrd{코드}, data.go.kr 15094093 문서 2026-12-01 확인).
+// 등급은 1~5(1이 가장 좋음). 16 천식은 '양호기관'만 공개.
+export const GRADES: Record<string, { slug: string; name: string }> = {
+  '01': { slug: 'stroke', name: '급성기뇌졸중' },
+  '03': { slug: 'dialysis', name: '혈액투석' },
+  '04': { slug: 'psych-aid', name: '의료급여 정신과' },
+  '05': { slug: 'surgery-antibiotic', name: '수술 예방 항생제' },
+  '06': { slug: 'cabg', name: '관상동맥우회술' },
+  '07': { slug: 'upper-resp-antibiotic', name: '급성 상기도감염 항생제 처방' },
+  '08': { slug: 'injection', name: '주사제 처방' },
+  '09': { slug: 'drug-count', name: '약 품목 수' },
+  '10': { slug: 'nursing', name: '요양병원' },
+  '12': { slug: 'colon-cancer', name: '대장암' },
+  '13': { slug: 'stomach-cancer', name: '위암' },
+  '14': { slug: 'breast-cancer', name: '유방암' },
+  '15': { slug: 'lung-cancer', name: '폐암' },
+  '16': { slug: 'asthma', name: '천식' },
+  '17': { slug: 'copd', name: '만성폐쇄성폐질환(COPD)' },
+  '18': { slug: 'pneumonia', name: '폐렴' },
+  '19': { slug: 'icu', name: '중환자실' },
+  '20': { slug: 'nicu', name: '신생아중환자실' },
+  '21': { slug: 'anesthesia', name: '마취' },
+  '22': { slug: 'psych-inpatient', name: '정신건강 입원' },
+  '23': { slug: 'lower-resp-antibiotic', name: '급성 하기도감염 항생제 처방' },
+  '24': { slug: 'hypertension-diabetes', name: '고혈압·당뇨병' },
+};

@@ -8,6 +8,7 @@ import {CONDITIONS,DAY_LABEL,deptLabel,esc,eun,hm,hospitalPath,km,kstNow,n,SITE,
 import {actionsHtml} from '../../../packages/ui/src/actions';
 import {blockBot} from '../../../packages/ui/src/bot';
 import {docsHtml,docsOf,joinRoute,type Doc} from './join';
+import {GRADES} from '../lib/grade';
 
 interface Env{ASSETS:Fetcher;DB:D1Database;CACHE:KVNamespace;DATA_GO_KR_KEY?:string;ADMIN_TOKEN?:string}
 const json=(d:unknown,status=200,maxAge=60)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, max-age=${maxAge}`,'access-control-allow-origin':'*'}});
@@ -103,7 +104,7 @@ function connectHtml(h:Hospital){
 // 이 병원만의 내용(구글은 틀만 같고 데이터만 바뀐 페이지를 색인하지 않음): 평일 마감·일주일 진료 시간을 같은 시군구·같은 과목과
 // 비교, 반경 1km 같은 과목, 진료 뒤 갈 곳(가까운 약국·응급실·공영주차장). 계산은 collect-hospital.py enrich·region_stats.
 type Near={id:string;name:string;m:number};
-type HospitalX=Hospital&{spec?:Record<string,number>;eqp?:Record<string,number>;sp?:string[];home?:string;dept?:string|null;wk_close?:number|null;week_h?:number;around?:{n:number;same:number;sun:number;night:number}|null;
+type HospitalX=Hospital&{grd?:Record<string,number>;spec?:Record<string,number>;eqp?:Record<string,number>;sp?:string[];home?:string;dept?:string|null;wk_close?:number|null;week_h?:number;around?:{n:number;same:number;sun:number;night:number}|null;
   pharm?:(Near&{after:boolean})[];er_near?:Near|null;park?:(Near&{free:boolean})|null};
 type DeptStats={n:number;c25:number|null;c50:number|null;c75:number|null;week:number|null;sat:number;sun:number;hol:number;night:number};
 const hhmm=(v:number)=>hm(String(v).padStart(4,'0'));
@@ -164,6 +165,11 @@ function eqpHtml(h:HospitalX){const e=Object.entries(h.eqp??{}).sort((a,b)=>b[1]
   return (e.length?`<p class="hp-spec">🩻 장비 ${e.map(([k,c])=>`${esc(EQ_NAME(k))} <b>${c}대</b>`).join(' · ')}</p>`:'')+
     (sp.length?`<details class="hp-sp"><summary>🏥 특수진료·시범기관 ${sp.length}가지</summary><p>${sp.map(esc).join(' · ')}</p></details>`:'')+
     (e.length||sp.length?`<p class="muted small">장비·특수진료: 건강보험심사평가원</p>`:'');}
+// 12/1: 심평원 병원평가 등급(1~5, 1이 가장 좋음) — 1등급은 앞에 크게, 나머지는 펼쳐서.
+function grdHtml(h:HospitalX){const e=Object.entries(h.grd??{}).filter(([k])=>GRADES[k]).sort((a,b)=>a[1]-b[1]);if(!e.length)return '';
+  const one=e.filter(([,g])=>g===1).map(([k])=>GRADES[k].name);
+  return `<p class="hp-spec">🏅 ${one.length?`심평원 평가 <b>1등급</b> ${one.map(esc).join(' · ')}`:`심평원 평가 ${e.length}가지`}</p>`+
+    `<details class="hp-sp"><summary>평가 등급 모두 보기 (${e.length}가지)</summary><p>${e.map(([k,g])=>`${esc(GRADES[k].name)} ${g}등급`).join(' · ')}</p><p class="muted small">건강보험심사평가원 병원평가 · 1등급이 가장 좋음 · 평가 시기마다 바뀝니다</p></details>`;}
 function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof insight>,docs:Doc[]=[]){
   const now=kstNow(),s=statusOf(h,now),todayKey=now.holiday?'8':now.day;
   const depts=h.depts.map(deptLabel);
@@ -172,6 +178,7 @@ function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof 
     [`${h.name} 일요일에도 진료하나요?`,h.hours['7']?`네, 일요일 ${hm(h.hours['7'][0])}~${hm(h.hours['7'][1])}에 진료합니다.`:'등록된 일요일 진료 시간이 없습니다(휴진으로 봅니다).'],
     [`${h.name} 진료과목은?`,depts.length?`${depts.join(', ')}를 진료과목으로 신고했습니다.`:''],
     [`${eun(h.name)} 어디에 있나요?`,h.address?`${h.address}에 있는 ${h.div??'의료기관'}입니다${h.tel?`(전화 ${h.tel})`:''}.`:''],
+    ...((x:HospitalX)=>{const one=Object.entries(x.grd??{}).filter(([k,g])=>g===1&&GRADES[k]).map(([k])=>GRADES[k].name);return one.length?[[`${eun(x.name)} 병원평가 몇 등급인가요?`,`건강보험심사평가원 병원평가에서 ${one.join(', ')} 항목이 1등급(5단계 중 가장 좋음)입니다. 등급은 평가 시기마다 바뀔 수 있습니다.`]]:[];})(h as HospitalX),
     ...((x:HospitalX)=>{const e=Object.entries(x.eqp??{});return e.length?[[`${x.name}에는 어떤 의료장비가 있나요?`,`건강보험심사평가원 자료로 ${e.map(([k,c])=>`${EQ_NAME(k)} ${c}대`).join(', ')}가 등록돼 있습니다.`]]:[];})(h as HospitalX),
     ...((x:HospitalX)=>{const e=Object.entries(x.spec??{}).filter(([,c])=>c>0);return e.length?[[`${x.name} 전문의는 몇 명인가요?`,`건강보험심사평가원 자료로 ${e.map(([k,c])=>`${k} 전문의 ${c}명`).join(', ')}입니다.`]]:[];})(h as HospitalX),
     ...ins.faq,
@@ -188,7 +195,7 @@ function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof 
   const days=['1','2','3','4','5','6','7','8'];
   return `<nav class="crumbs"><a href="/">홈</a> › <a href="/region">지역별 병원</a> › <a href="/region/${esc(h.region)}">${esc(h.region_name)}</a> › ${esc(h.name)}</nav>
 <div class="hp-head"><h1>${esc(h.name)}</h1><p>${esc([h.div,h.region_name].filter(Boolean).join(' · '))}${h.address?` · ${map?`<a href="${esc(map)}" rel="noopener" target="_blank">${esc(h.address)}</a>`:esc(h.address)}`:''}</p>
-${depts.length?`<div class="hp-tags">${h.depts.map((k,i)=>`<a href="/search?dept=${encodeURIComponent(k)}">${esc(depts[i])}</a>`).join('')}</div>`:''}${specHtml(h as HospitalX)}${eqpHtml(h as HospitalX)}</div>${actionsHtml({id:h.id,name:h.name,sub:[h.div,h.region_name].filter(Boolean).join(' · '),url:hospitalPath(h.id)})}
+${depts.length?`<div class="hp-tags">${h.depts.map((k,i)=>`<a href="/search?dept=${encodeURIComponent(k)}">${esc(depts[i])}</a>`).join('')}</div>`:''}${grdHtml(h as HospitalX)}${specHtml(h as HospitalX)}${eqpHtml(h as HospitalX)}</div>${actionsHtml({id:h.id,name:h.name,sub:[h.div,h.region_name].filter(Boolean).join(' · '),url:hospitalPath(h.id)})}
 <p class="hp-answer ${s.state}"><span class="hp-dot" aria-hidden="true"></span><b>${esc(s.label)}</b>${s.today?` <span class="muted">· 오늘 ${esc(s.today)}</span>`:''}</p>
 ${h.er?`<div class="hp-er-box">🚑 <b>응급실 운영</b>${bed?.beds!=null?` · 지금 응급실 남은 병상 <strong>${bed.beds}</strong>${bed.updated?` <small class="muted">(${esc(bed.updated)} 기준)</small>`:''}`:''}${h.er_tel?` · <a href="tel:${esc(h.er_tel.replace(/[^0-9]/g,''))}">응급실 ${esc(h.er_tel)}</a>`:''}</div>`:''}
 ${nextHtml(h,nearby,depts)}
