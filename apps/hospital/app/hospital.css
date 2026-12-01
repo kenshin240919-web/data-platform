@@ -58,3 +58,4 @@
   .hp-situ-wrap .hp-situ b{font-size:14px;white-space:nowrap}.hp-situ-wrap .hp-situ small{display:none}
 }
 .hp-spec{margin:8px 0 0;font-size:15px}.hp-spec b{color:var(--hp)}
+.hp-sp{margin:6px 0 0;font-size:14px}.hp-sp summary{cursor:pointer;color:var(--hp)}

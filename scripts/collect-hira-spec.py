@@ -22,6 +22,8 @@ KST, log, http_json = A.KST, A.log, A.http_json
 FULL = ROOT / 'runtime/hospital/full.json'
 OUT = ROOT / 'runtime/hospital/spec.json'
 BASIS = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList'
+DTL = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8'
+BIG = {'병원', '종합병원', '상급종합병원'}  # 의료장비·특수진료는 병원급만(의원은 거의 없음)
 DGSBJT = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8/getDgsbjtInfo2.8'  # 2.7은 폐기(11/30 NO_OPENAPI_SERVICE_ERROR)
 REFRESH_DAYS = 30
 MAX_CALLS = 8000      # 개발계정 하루 10,000회 안에서
@@ -107,11 +109,34 @@ def main():
                   key=lambda h: (h.get('stage', 3), h['id'] in st['spec']))
     t0, calls, fails = time.time(), 0, 0
 
+    def eqp(h):
+        out = {}
+        for op, nm, cnt in (('getMedOftInfo2.8', 'oftCdNm', 'oftCnt'), ('getSpclDiagInfo2.8', 'srchCdNm', None)):
+            qs = urllib.parse.urlencode({'serviceKey': key, 'ykiho': st['ykiho'][h['id']], 'numOfRows': 100, '_type': 'json'})
+            code, d = http_json(f'{DTL}/{op}?{qs}', timeout=30, tries=2)
+            its, _, ok = items_of(d)
+            if code != 200 or not ok:
+                return h, None
+            out[op] = {re.sub(r'\s+', ' ', str(it.get(nm) or '')).strip(): int(it.get(cnt) or 1) if cnt else 1 for it in its if it.get(nm)}
+        return h, {'at': today.isoformat(), 'o': out['getMedOftInfo2.8'], 'sp': sorted(out['getSpclDiagInfo2.8'])}
+
+    st.setdefault('eqp', {})
+    etodo = [h for h in hospitals if h.get('div') in BIG and h['id'] in st['ykiho'] and (st['eqp'].get(h['id']) or {}).get('at', '') < old][:MAX_CALLS // 2 // 2]
+    with ThreadPoolExecutor(WORKERS) as ex:
+        for h, v in ex.map(eqp, etodo):
+            calls += 2
+            if v is None:
+                fails += 2
+            else:
+                st['eqp'][h['id']] = v
+    log(f'의료장비·특수진료: 병원급 {len(etodo):,}곳 호출(실패 {fails // 2:,}) · 받은 곳 누적 {len(st["eqp"]):,}')
+
     def one(h):
         qs = urllib.parse.urlencode({'serviceKey': key, 'ykiho': st['ykiho'][h['id']], 'numOfRows': 100, '_type': 'json'})
         return h, *http_json(f'{DGSBJT}?{qs}', timeout=30, tries=2)
 
-    todo = todo[:MAX_CALLS]
+    todo = todo[:MAX_CALLS - calls]
+    calls0, fails0 = calls, fails
     with ThreadPoolExecutor(WORKERS) as ex:  # 한 건 약 1.7초라 하나씩이면 하루 1,700곳뿐
         for i in range(0, len(todo), 200):
             if time.time() - t0 > MAX_MINUTES * 60:
@@ -132,7 +157,7 @@ def main():
                     if c > 0 and name:
                         s[name] = c
                 st['spec'][h['id']] = {'at': today.isoformat(), 's': s}
-            if calls == fails:
+            if calls - calls0 == fails - fails0:
                 log(f'⚠️ 심평원 의료기관별상세정보서비스(getDgsbjtInfo2.8) 호출 실패 — 활용신청(data.go.kr 15001699)이 필요할 수 있어요: {code} {str(d)[:200]}')
                 break
             OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
