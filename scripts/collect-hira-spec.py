@@ -125,7 +125,7 @@ def asm(key, st, hospitals, today):
 
 
 def write_grade(st, hospitals):
-    """{"at": 평가 받은 날, "items": {코드: [hpid...]}, "h": {hpid: [이름, 종류, 시군구 코드]}} — 1등급만, 큰 병원 먼저."""
+    """{"at": 평가 받은 날, "items": {코드: [hpid...]}, "h": {hpid: [이름, 종류, 시군구 코드, 위도, 경도]}} — 1등급만, 큰 병원 먼저."""
     if not st.get('asm'):
         return
     rank = {'상급종합병원': 0, '종합병원': 1, '병원': 2, '요양병원': 3, '정신병원': 4}
@@ -140,7 +140,7 @@ def write_grade(st, hospitals):
     for code in items:
         items[code].sort(key=lambda i: (rank.get(by[i].get('div'), 9), by[i]['name']))
     used = sorted({i for xs in items.values() for i in xs})
-    out = {'at': st['asm_at'], 'items': dict(sorted(items.items())), 'h': {i: [by[i]['name'], by[i].get('div') or '', by[i].get('region') or ''] for i in used}}
+    out = {'at': st['asm_at'], 'items': dict(sorted(items.items())), 'h': {i: [by[i]['name'], by[i].get('div') or '', by[i].get('region') or '', *([round(by[i]['lat'], 5), round(by[i]['lon'], 5)] if by[i].get('lat') is not None else [])] for i in used}}
     GRADE.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     log(f'1등급 목록: 항목 {len(items)}개 · 병원 {len(used):,}곳 → {GRADE.relative_to(ROOT)} ({GRADE.stat().st_size // 1024:,}KB)')
 

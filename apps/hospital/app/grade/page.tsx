@@ -5,6 +5,7 @@ import {Connect, genericFor} from '@guidejung/ui/network';
 import {n, SITE} from '../../lib/data';
 import {gradeLabel} from '../../lib/grade';
 import {gradeAt, gradeItems} from '../../lib/gradeData';
+import {GradeNear} from './GradeNear';
 
 const total = new Set(gradeItems.flatMap(g => g.list.map(h => h.id))).size;
 export const metadata: Metadata = {
@@ -17,6 +18,8 @@ export default function GradeHub() {
     <nav className="crumbs"><Link href="/">홈</Link> › 질환별 1등급 병원</nav>
     <h1>🏅 질환별 1등급 병원</h1>
     <p className="hp-answer">건강보험심사평가원 병원평가에서 <b>1등급</b>을 받은 병원을 질환·항목별로 모았어요. {gradeItems.length}가지 항목에 병원 <b>{n(total)}곳</b>. {gradeAt && <span className="muted">({gradeAt.replaceAll('-', '.')} 받은 자료)</span>}</p>
+    <GradeNear/>
+    <h2>질환·항목별</h2>
     <ol className="hp-rank hp-grade-hub">{gradeItems.map(g => <li key={g.code}><Link href={`/grade/${g.slug}`}><b>{g.code === '16' ? gradeLabel(g.code) : g.name}</b><span>{n(g.list.length)}곳</span></Link></li>)}</ol>
     <p className="muted small">병원평가는 건강보험심사평가원이 진료 과정·결과를 지표로 평가해 1~5등급으로 공개하는 자료예요(1등급이 가장 좋음). 평가 대상이 아니거나 환자 수가 적어 등급 제외된 병원은 목록에 없어요. 등급은 평가 시기마다 바뀌니 자세한 기준은 심평원 누리집에서 확인하세요.</p>
     <Faq items={[

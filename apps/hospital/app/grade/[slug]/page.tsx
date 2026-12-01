@@ -7,6 +7,7 @@ import {n, SITE} from '../../../lib/data';
 import {gradeLabel} from '../../../lib/grade';
 import {bySido, divCounts, gradeAt, gradeItem, gradeItems} from '../../../lib/gradeData';
 import {GradeList} from '../GradeList';
+import {GradeNear} from '../GradeNear';
 
 export const dynamicParams = false;
 export function generateStaticParams() {return gradeItems.map(g => ({slug: g.slug}));}
@@ -28,6 +29,8 @@ export default async function GradePage({params}: P) {
     <nav className="crumbs"><Link href="/">홈</Link> › <Link href="/grade">질환별 1등급 병원</Link> › {g.name}</nav>
     <h1>🏅 {label} 병원</h1>
     <p className="hp-answer">건강보험심사평가원 <b>{g.name}</b> 병원평가 {word(g.code)}은 전국 <b>{n(g.list.length)}곳</b>이에요({dc.slice(0, 4).map(([d, c]) => `${d} ${n(c)}`).join(' · ')}). 가장 많은 곳은 {big.slice(0, 3).map(s => `${s.name} ${n(s.list.length)}곳`).join(', ')}. {gradeAt && <span className="muted">({gradeAt.replaceAll('-', '.')} 받은 자료)</span>}</p>
+    <GradeNear code={g.code} name={g.name}/>
+    <h2>지역별</h2>
     <div className="hp-chips">{ss.map(s => <Link key={s.code} className="hp-chip" href={`/grade/${g.slug}/${s.code}`}>{s.name} <small>{n(s.list.length)}</small></Link>)}</div>
     {ss.map(s => <section key={s.code} id={`s${s.code}`}><h2>{s.name} <span className="muted">{n(s.list.length)}곳</span></h2>
       <GradeList list={s.list.slice(0, SHOW)}/>

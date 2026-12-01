@@ -3,7 +3,7 @@ import raw from '../data/grade.json';
 import {GRADES, GRADE_PAGES} from './grade';
 import {region, sidoOf, type Region} from './data';
 
-type G = {at: string | null; items: Record<string, string[]>; h: Record<string, [string, string, string]>};
+type G = {at: string | null; items: Record<string, string[]>; h: Record<string, [string, string, string, number?, number?]>};
 const D = raw as unknown as G;
 export type GH = {id: string; name: string; div: string; r: Region | undefined};
 export const gradeAt = D.at;
@@ -19,3 +19,9 @@ export const bySido = (list: GH[]) => {
 };
 /** '상급종합병원 12·종합병원 40·…' */
 export const divCounts = (list: GH[]) => Object.entries(list.reduce<Record<string, number>>((a, h) => {const d = h.div || '기타'; a[d] = (a[d] ?? 0) + 1; return a;}, {})).sort((a, b) => b[1] - a[1]);
+/** 내 주변 1등급(브라우저 계산용 /grade-near.json): [id, 이름, 종류, 위도, 경도, 1등급 항목 코드들] — 페이지가 있는 항목만, 좌표 있는 곳만. */
+export const nearRows = () => {
+  const codes = new Map<string, string[]>();
+  for (const g of gradeItems) for (const h of g.list) codes.set(h.id, [...(codes.get(h.id) ?? []), g.code]);
+  return [...codes.entries()].filter(([id]) => D.h[id][3] != null).map(([id, cs]) => [id, D.h[id][0], D.h[id][1], D.h[id][3], D.h[id][4], cs.join(',')]);
+};
