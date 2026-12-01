@@ -47,7 +47,7 @@ async function submit(req:Request,env:JoinEnv){
   const r:Req={rid:doc.rid,hid,hname,doc,who,tel,email,status:'pending',at:new Date().toISOString(),ip};
   await putJ(env,`hospital:join:${doc.rid}`,r);
   const list=(await getJ<string[]>(env,'hospital:join:list'))??[];list.unshift(doc.rid);await putJ(env,'hospital:join:list',list.slice(0,2000));
-  await env.CACHE.put(rl,String(cnt+1),{expirationTtl:172800});
+  await env.CACHE.put(rl,String(cnt+1),{expirationTtl:172800});await note(env,`새 등록 신청 — ${hname}`);
   return out({ok:true});
 }
 
@@ -56,9 +56,13 @@ async function takedown(req:Request,env:JoinEnv){
   const r=await getJ<Req>(env,`hospital:join:${rid}`);if(!r)return out({error:'없음'},404);
   r.takedown={reason:clip(b?.reason,200),contact:clip(b?.contact,60),at:new Date().toISOString()};await putJ(env,`hospital:join:${rid}`,r);
   const list=(await getJ<string[]>(env,'hospital:join:list'))??[];if(list[0]!==rid){await putJ(env,'hospital:join:list',[rid,...list.filter(x=>x!==rid)]);}
-  return out({ok:true});
+  await note(env,`삭제 요청 — ${r.hname}`);return out({ok:true});
 }
 
+// 메일 알림: 새 신청·삭제 요청을 hospital:join:unread에 쌓고, Actions hospital-join-alert.yml이 10분마다 가져가며 비움(병원 이름만, 연락처 없음).
+async function note(env:JoinEnv,msg:string){const u=(await getJ<string[]>(env,'hospital:join:unread'))??[];u.push(msg);await putJ(env,'hospital:join:unread',u.slice(-50));}
+async function unread(url:URL,env:JoinEnv){if(!env.ADMIN_TOKEN||url.searchParams.get('t')!==env.ADMIN_TOKEN)return new Response('not found',{status:404});
+  const u=(await getJ<string[]>(env,'hospital:join:unread'))??[];if(u.length)await env.CACHE.delete('hospital:join:unread');return out({items:u});}
 async function setDocs(env:JoinEnv,hid:string,f:(d:Doc[])=>Doc[]){await putJ(env,`hospital:docs:${hid}`,f(await docsOf(env,hid)));}
 
 async function admin(req:Request,url:URL,env:JoinEnv){
@@ -98,6 +102,7 @@ export async function joinRoute(req:Request,url:URL,env:JoinEnv):Promise<Respons
   if(url.pathname==='/api/join'&&req.method==='POST')return submit(req,env);
   if(url.pathname==='/api/join/takedown'&&req.method==='POST')return takedown(req,env);
   if(url.pathname==='/admin/join')return admin(req,url,env);
+  if(url.pathname==='/admin/join/unread'&&req.method==='POST')return unread(url,env);
   const m=url.pathname.match(/^\/dphoto\/([0-9a-f]{16})\.jpg$/);if(m)return photo(url,env,m[1]);
   return null;
 }

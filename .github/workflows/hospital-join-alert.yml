@@ -1,0 +1,25 @@
+name: 의료진 등록 알림
+# 10분마다 hospital.guidejung.com의 새 의료진 등록 신청·삭제 요청을 확인 → 있으면 이 작업을 '실패'로 끝내
+# GitHub가 저장소 주인에게 실패 메일을 보냄(메일 제목 'Run failed: 의료진 등록 알림', 본문에 병원 이름). 처리는 승인 페이지에서.
+# Secret: HOSPITAL_ADMIN_TOKEN (Worker ADMIN_TOKEN과 같은 값)
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 새 신청 확인
+        env:
+          T: ${{ secrets.HOSPITAL_ADMIN_TOKEN }}
+        run: |
+          [ -n "$T" ] || { echo 'HOSPITAL_ADMIN_TOKEN 없음'; exit 0; }
+          r=$(curl -sf -X POST -A 'Mozilla/5.0 guidejung-alert' "https://hospital.guidejung.com/admin/join/unread?t=$T") || { echo '확인 실패(다음에 다시)'; exit 0; }
+          n=$(echo "$r" | jq '.items|length')
+          [ "$n" -gt 0 ] || { echo '새 신청 없음'; exit 0; }
+          echo "$r" | jq -r '.items[]' | while read -r m; do echo "::error title=의료진 등록 알림::$m — 승인 페이지에서 확인하세요"; done
+          exit 1
