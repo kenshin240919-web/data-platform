@@ -137,6 +137,7 @@ def main():
         qs = urllib.parse.urlencode({'serviceKey': key, 'ykiho': st['ykiho'][h['id']], 'numOfRows': 100, '_type': 'json'})
         return h, *http_json(f'{DGSBJT}?{qs}', timeout=30, tries=2)
 
+    total = len(todo)
     todo = todo[:MAX_CALLS - calls]
     calls0, fails0 = calls, fails
     with ThreadPoolExecutor(WORKERS) as ex:  # 한 건 약 1.7초라 하나씩이면 하루 1,700곳뿐
@@ -165,7 +166,7 @@ def main():
             OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     OUT.write_text(json.dumps(st, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     have = sum(1 for v in st['spec'].values() if v['s'])
-    log(f'전문의 수: 오늘 {calls:,}회 호출(실패 {fails:,}) · 받은 병원 {len(st["spec"]):,}곳(전문의 있는 곳 {have:,}) · 남은 {max(0, len(todo) - calls):,}곳')
+    log(f'전문의 수: 오늘 {calls:,}회 호출(실패 {fails:,}) · 받은 병원 {len(st["spec"]):,}곳(전문의 있는 곳 {have:,}) · 남은 {max(0, total - (calls - calls0)):,}곳')
 
 
 if __name__ == '__main__':
