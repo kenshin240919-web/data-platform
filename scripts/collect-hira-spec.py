@@ -21,6 +21,7 @@ _spec.loader.exec_module(A)
 KST, log, http_json = A.KST, A.log, A.http_json
 FULL = ROOT / 'runtime/hospital/full.json'
 OUT = ROOT / 'runtime/hospital/spec.json'
+GRADE = ROOT / 'apps/hospital/data/grade.json'  # 평가 항목별 1등급 병원(정적 /grade 페이지용, 저장소에 커밋)
 BASIS = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList'
 DTL = 'https://apis.data.go.kr/B551182/MadmDtlInfoService2.8'
 BIG = {'병원', '종합병원', '상급종합병원'}  # 의료장비·특수진료는 병원급만(의원은 거의 없음)
@@ -123,6 +124,27 @@ def asm(key, st, hospitals, today):
     return calls
 
 
+def write_grade(st, hospitals):
+    """{"at": 평가 받은 날, "items": {코드: [hpid...]}, "h": {hpid: [이름, 종류, 시군구 코드]}} — 1등급만, 큰 병원 먼저."""
+    if not st.get('asm'):
+        return
+    rank = {'상급종합병원': 0, '종합병원': 1, '병원': 2, '요양병원': 3, '정신병원': 4}
+    by = {h['id']: h for h in hospitals}
+    items = {}
+    for hid, g in st['asm'].items():
+        if hid not in by:
+            continue
+        for code, v in g.items():
+            if v == 1:
+                items.setdefault(code, []).append(hid)
+    for code in items:
+        items[code].sort(key=lambda i: (rank.get(by[i].get('div'), 9), by[i]['name']))
+    used = sorted({i for xs in items.values() for i in xs})
+    out = {'at': st['asm_at'], 'items': dict(sorted(items.items())), 'h': {i: [by[i]['name'], by[i].get('div') or '', by[i].get('region') or ''] for i in used}}
+    GRADE.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    log(f'1등급 목록: 항목 {len(items)}개 · 병원 {len(used):,}곳 → {GRADE.relative_to(ROOT)} ({GRADE.stat().st_size // 1024:,}KB)')
+
+
 def main():
     key = os.environ.get('DATA_GO_KR_KEY', '').strip()
     if not key or not FULL.exists():
@@ -142,6 +164,7 @@ def main():
             log(f'심평원 기관 {len(rows):,}곳 → 우리 병원 {len(st["ykiho"]):,}/{len(hospitals):,}곳 맞춤 · 홈페이지 {len(st["url"]):,}곳')
     old = (today - timedelta(days=REFRESH_DAYS)).isoformat()
     calls0_asm = asm(key, st, hospitals, today)
+    write_grade(st, hospitals)
     todo = sorted((h for h in hospitals if h['id'] in st['ykiho'] and (st['spec'].get(h['id']) or {}).get('at', '') < old),
                   key=lambda h: (h.get('stage', 3), h['id'] in st['spec']))
     t0, calls, fails = time.time(), calls0_asm, 0

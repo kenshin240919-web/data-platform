@@ -58,7 +58,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add apps/hospital/data/summary.json
+          git add apps/hospital/data/summary.json apps/hospital/data/grade.json
           if git diff --cached --quiet; then echo 'no change'; exit 0; fi
           git commit -m 'hospital: 병원 요약 데이터 갱신'
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 10; done
