@@ -8,7 +8,7 @@ import {CONDITIONS,DAY_LABEL,deptLabel,esc,eun,hm,hospitalPath,km,kstNow,n,SITE,
 import {actionsHtml} from '../../../packages/ui/src/actions';
 import {blockBot} from '../../../packages/ui/src/bot';
 import {docsHtml,docsOf,joinRoute,type Doc} from './join';
-import {GRADES} from '../lib/grade';
+import {GRADES,GRADE_PAGES} from '../lib/grade';
 
 interface Env{ASSETS:Fetcher;DB:D1Database;CACHE:KVNamespace;DATA_GO_KR_KEY?:string;ADMIN_TOKEN?:string}
 const json=(d:unknown,status=200,maxAge=60)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, max-age=${maxAge}`,'access-control-allow-origin':'*'}});
@@ -169,8 +169,8 @@ function eqpHtml(h:HospitalX){const e=Object.entries(h.eqp??{}).sort((a,b)=>b[1]
 const RX=new Set(['04','05','07','08','09','23']);  // 처방·항생제 같은 진료 과정 평가는 질환 평가 뒤로
 const grdRank=(k:string)=>(RX.has(k)?100:0)+Object.keys(GRADES).indexOf(k);
 function grdHtml(h:HospitalX){const e=Object.entries(h.grd??{}).filter(([k])=>GRADES[k]).sort((a,b)=>a[1]-b[1]||grdRank(a[0])-grdRank(b[0]));if(!e.length)return '';
-  const one=e.filter(([,g])=>g===1).map(([k])=>GRADES[k].name);
-  return `<p class="hp-spec">🏅 ${one.length?`심평원 평가 <b>1등급</b> ${one.slice(0,6).map(esc).join(' · ')}${one.length>6?` 외 ${one.length-6}가지`:''}`:`심평원 평가 ${e.length}가지`}</p>`+
+  const one=e.filter(([,g])=>g===1).map(([k])=>GRADE_PAGES.includes(k)?`<a href="/grade/${GRADES[k].slug}">${esc(GRADES[k].name)}</a>`:esc(GRADES[k].name));
+  return `<p class="hp-spec">🏅 ${one.length?`심평원 평가 <b>1등급</b> ${one.slice(0,6).join(' · ')}${one.length>6?` 외 ${one.length-6}가지`:''}`:`심평원 평가 ${e.length}가지`}</p>`+
     `<details class="hp-sp"><summary>평가 등급 모두 보기 (${e.length}가지)</summary><p>${e.map(([k,g])=>`${esc(GRADES[k].name)} ${g}등급`).join(' · ')}</p><p class="muted small">건강보험심사평가원 병원평가 · 1등급이 가장 좋음 · 평가 시기마다 바뀝니다</p></details>`;}
 function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof insight>,docs:Doc[]=[]){
   const now=kstNow(),s=statusOf(h,now),todayKey=now.holiday?'8':now.day;

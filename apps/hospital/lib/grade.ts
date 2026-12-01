@@ -24,3 +24,8 @@ export const GRADES: Record<string, { slug: string; name: string }> = {
   '23': { slug: 'lower-resp-antibiotic', name: '급성 하기도감염 항생제 처방' },
   '24': { slug: 'hypertension-diabetes', name: '고혈압·당뇨병' },
 };
+
+// 12/1: 질환별 1등급 병원 페이지(/grade/{slug})를 만드는 항목 — 처방·항생제 같은 진료 과정 평가(04·05·07·08·09·23)는 상세에만.
+export const GRADE_PAGES = ['01', '12', '13', '14', '15', '06', '18', '17', '16', '24', '03', '19', '20', '21', '10', '22'];
+/** 이름 + '1등급'(천식은 양호기관만 공개). */
+export const gradeLabel = (code: string) => code === '16' ? '천식 양호기관' : `${GRADES[code].name} 1등급`;
