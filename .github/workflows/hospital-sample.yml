@@ -20,3 +20,8 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: python scripts/holiday-sample.py
+        if: false
+      - name: 심평원 장비·평가 sample
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/hira-sample.py
