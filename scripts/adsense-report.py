@@ -132,6 +132,7 @@ def table(heads, rows):
     return '\n'.join(out)
 
 
+BASE = (dt.date(2026, 11, 9), dt.date(2026, 11, 29))  # 게재 제한(11/30) 전 3주 — 회복 비교 기준
 BLOCK = [0, 0, 2, 2, 4, 4, 4]  # 요일(월=0)마다 그 묶음의 첫 요일: 월·화 / 수·목 / 금·토·일
 
 
@@ -157,6 +158,21 @@ def build(acc, out_dir, n=7, block=False):
          f'기간 {start}~{end}(한국 날짜, 어제까지 {n}일) · 비교 {pstart}~{pend} · 통화 {CUR["code"] or "?"} · 추정 수익(확정 전).',
          '비공개 저장소 전용 — 공개 저장소·채팅 밖으로 옮기지 말 것.', '']
     pv = tot.get('PAGE_VIEWS') or sum(r['PAGE_VIEWS'] for r in this)
+    # 12/1: 무효 트래픽 게재 제한(11/30~) — 맨 위에 제한 상태, 제한 전 3주 하루 평균과 비교(지난주 대비만 보면 매번 '급감')
+    on, why = restriction(acc)
+    L += ['## 광고 게재 제한', '',
+          f'- 상태: **{"제한 중" if on else "제한 없음(해제됨)" if on is False else "확인 못 함"}** (애드센스 알림·정책 문제 기준, 2026-11-30 시작)'] + [f'- {x}' for x in why]
+    _, btot = report(acc, BASE[0], BASE[1], ['DOMAIN_NAME'])
+    bdays = (BASE[1] - BASE[0]).days + 1
+    bd = lambda k: (btot.get(k, 0) or 0) / bdays  # noqa: E731 — 제한 전 하루 평균
+    L += [f'- 제한 전({BASE[0]}~{BASE[1]}) 하루 평균 대비: 수익 {money(total / n)} vs {money(bd(E))} ({delta(total / n, bd(E))}) · '
+          f'페이지 조회 {round(pv / n):,} vs {round(bd("PAGE_VIEWS")):,} · 채워진 비율 {pct(tot.get("AD_REQUESTS_COVERAGE", 0))} vs '
+          f'{pct(btot.get("AD_REQUESTS_COVERAGE", 0))} · 쪽당 노출 {tot.get("IMPRESSIONS", 0) / pv if pv else 0:.1f} vs '
+          f'{btot.get("IMPRESSIONS", 0) / btot["PAGE_VIEWS"] if btot.get("PAGE_VIEWS") else 0:.1f}',
+          '- 해제되면 채워진 비율·쪽당 노출이 먼저 제한 전 수준으로 돌아옴. 제한 전 기간에는 11/16~23 여행 봇 조회가 섞여 있어 조회 수는 부풀어 있음.', '']
+    bot = os.environ.get('BOT_MD', '')
+    if bot and pathlib.Path(bot).exists():
+        L += [pathlib.Path(bot).read_text(encoding='utf-8'), '']
     L += ['## 한 줄 요약', '',
           f'- 수익 {money(total)} ({delta(total, ptot.get(E, 0))}) · 페이지 조회 {round(pv):,} ({delta(pv, ptot.get("PAGE_VIEWS", 0))}) · '
           f'페이지 RPM {money(tot.get("PAGE_VIEWS_RPM", 0))} · 클릭 {round(tot.get("CLICKS", 0)):,} · 노출 클릭률 {pct(tot.get("IMPRESSIONS_CTR", 0))}', '']
