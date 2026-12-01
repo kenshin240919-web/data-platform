@@ -166,9 +166,11 @@ function eqpHtml(h:HospitalX){const e=Object.entries(h.eqp??{}).sort((a,b)=>b[1]
     (sp.length?`<details class="hp-sp"><summary>🏥 특수진료·시범기관 ${sp.length}가지</summary><p>${sp.map(esc).join(' · ')}</p></details>`:'')+
     (e.length||sp.length?`<p class="muted small">장비·특수진료: 건강보험심사평가원</p>`:'');}
 // 12/1: 심평원 병원평가 등급(1~5, 1이 가장 좋음) — 1등급은 앞에 크게, 나머지는 펼쳐서.
-function grdHtml(h:HospitalX){const e=Object.entries(h.grd??{}).filter(([k])=>GRADES[k]).sort((a,b)=>a[1]-b[1]);if(!e.length)return '';
+const RX=new Set(['04','05','07','08','09','23']);  // 처방·항생제 같은 진료 과정 평가는 질환 평가 뒤로
+const grdRank=(k:string)=>(RX.has(k)?100:0)+Object.keys(GRADES).indexOf(k);
+function grdHtml(h:HospitalX){const e=Object.entries(h.grd??{}).filter(([k])=>GRADES[k]).sort((a,b)=>a[1]-b[1]||grdRank(a[0])-grdRank(b[0]));if(!e.length)return '';
   const one=e.filter(([,g])=>g===1).map(([k])=>GRADES[k].name);
-  return `<p class="hp-spec">🏅 ${one.length?`심평원 평가 <b>1등급</b> ${one.map(esc).join(' · ')}`:`심평원 평가 ${e.length}가지`}</p>`+
+  return `<p class="hp-spec">🏅 ${one.length?`심평원 평가 <b>1등급</b> ${one.slice(0,6).map(esc).join(' · ')}${one.length>6?` 외 ${one.length-6}가지`:''}`:`심평원 평가 ${e.length}가지`}</p>`+
     `<details class="hp-sp"><summary>평가 등급 모두 보기 (${e.length}가지)</summary><p>${e.map(([k,g])=>`${esc(GRADES[k].name)} ${g}등급`).join(' · ')}</p><p class="muted small">건강보험심사평가원 병원평가 · 1등급이 가장 좋음 · 평가 시기마다 바뀝니다</p></details>`;}
 function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof insight>,docs:Doc[]=[]){
   const now=kstNow(),s=statusOf(h,now),todayKey=now.holiday?'8':now.day;
@@ -178,7 +180,7 @@ function detailHtml(h:Hospital,nearby:Card[],bed:Bed|null,ins:ReturnType<typeof 
     [`${h.name} 일요일에도 진료하나요?`,h.hours['7']?`네, 일요일 ${hm(h.hours['7'][0])}~${hm(h.hours['7'][1])}에 진료합니다.`:'등록된 일요일 진료 시간이 없습니다(휴진으로 봅니다).'],
     [`${h.name} 진료과목은?`,depts.length?`${depts.join(', ')}를 진료과목으로 신고했습니다.`:''],
     [`${eun(h.name)} 어디에 있나요?`,h.address?`${h.address}에 있는 ${h.div??'의료기관'}입니다${h.tel?`(전화 ${h.tel})`:''}.`:''],
-    ...((x:HospitalX)=>{const one=Object.entries(x.grd??{}).filter(([k,g])=>g===1&&GRADES[k]).map(([k])=>GRADES[k].name);return one.length?[[`${eun(x.name)} 병원평가 몇 등급인가요?`,`건강보험심사평가원 병원평가에서 ${one.join(', ')} 항목이 1등급(5단계 중 가장 좋음)입니다. 등급은 평가 시기마다 바뀔 수 있습니다.`]]:[];})(h as HospitalX),
+    ...((x:HospitalX)=>{const one=Object.entries(x.grd??{}).filter(([k,g])=>g===1&&GRADES[k]).sort((a,b)=>grdRank(a[0])-grdRank(b[0])).map(([k])=>GRADES[k].name);return one.length?[[`${eun(x.name)} 병원평가 몇 등급인가요?`,`건강보험심사평가원 병원평가에서 ${one.join(', ')} 항목이 1등급(5단계 중 가장 좋음)입니다. 등급은 평가 시기마다 바뀔 수 있습니다.`]]:[];})(h as HospitalX),
     ...((x:HospitalX)=>{const e=Object.entries(x.eqp??{});return e.length?[[`${x.name}에는 어떤 의료장비가 있나요?`,`건강보험심사평가원 자료로 ${e.map(([k,c])=>`${EQ_NAME(k)} ${c}대`).join(', ')}가 등록돼 있습니다.`]]:[];})(h as HospitalX),
     ...((x:HospitalX)=>{const e=Object.entries(x.spec??{}).filter(([,c])=>c>0);return e.length?[[`${x.name} 전문의는 몇 명인가요?`,`건강보험심사평가원 자료로 ${e.map(([k,c])=>`${k} 전문의 ${c}명`).join(', ')}입니다.`]]:[];})(h as HospitalX),
     ...ins.faq,
