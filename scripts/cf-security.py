@@ -1,0 +1,76 @@
+"""Cloudflare 보안 규칙에 걸린 건수를 사이트별로 — 매일 reports/cf/보안-YYYY-MM-DD.md (12/2, 애드센스 무효 트래픽 제한 대응).
+
+어제(한국 날짜) firewallEventsAdaptive(차단·사람 확인·Bot Fight Mode·속도 제한)를 1시간씩 읽어 규칙×사이트, ASN, '막히면 안 되는' 로봇 걸림을 센다.
+방문자 IP는 남기지 않는다. 애드센스 숫자 없음. 환경변수 DAY=YYYY-MM-DD(비우면 어제).
+"""
+import json, os, re, sys, time, urllib.error, urllib.request
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+T = os.environ['CLOUDFLARE_API_TOKEN']
+API = 'https://api.cloudflare.com/client/v4'
+KST = timezone(timedelta(hours=9))
+OUT = Path(__file__).resolve().parents[1] / 'reports/cf'
+# 규칙 설명(우리 규칙은 이름 앞에 A/B/C/S, Bot Fight Mode 는 source=botFight)
+GOOD = re.compile(r'Googlebot|Mediapartners|AdsBot|Google-InspectionTool|Yeti|Daum|bingbot|kakaotalk|Perplexity|ChatGPT|OAI-SearchBot|GPTBot|Claude|GuideJung|guidejung-alert', re.I)
+Q = """query($z:String!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){
+ x: firewallEventsAdaptive(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b},orderBy:[datetime_ASC]){
+  action source description ruleId clientAsn clientASNDescription clientCountryName clientRequestHTTPHost userAgent sampleInterval}}}}"""
+
+
+def call(url, body=None):
+    for i in range(4):
+        req = urllib.request.Request(url, method='POST' if body else 'GET', data=json.dumps(body).encode() if body else None,
+                                     headers={'Authorization': f'Bearer {T}', 'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or i == 3:
+                sys.exit(f'HTTP {e.code} {e.read()[:200]}')
+            time.sleep(60)
+
+
+def main():
+    day = os.environ.get('DAY') or f'{datetime.now(KST) - timedelta(days=1):%Y-%m-%d}'
+    start = datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=KST).astimezone(timezone.utc)
+    zone = call(f'{API}/zones?name=guidejung.com')['result'][0]['id']
+    iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
+    rule, asn, good, capped = defaultdict(Counter), Counter(), Counter(), 0
+    names, hosts = {}, Counter()
+    for h in range(24):
+        a = start + timedelta(hours=h)
+        r = call(f'{API}/graphql', {'query': Q, 'variables': {'z': zone, 'a': iso(a), 'b': iso(a + timedelta(hours=1))}})
+        if r.get('errors'):
+            sys.exit(f'조회 오류: {r["errors"][0].get("message")}')
+        rows = r['data']['viewer']['zones'][0]['x']
+        capped += len(rows) >= 10000
+        for x in rows:
+            if x['action'] in ('skip', 'allow', 'log'):
+                continue
+            c = x['sampleInterval'] or 1
+            key = f'{x["source"]} · {x["action"]}' + (f' · {x["description"]}' if x.get('description') else '')
+            host = x['clientRequestHTTPHost']
+            rule[key][host] += c
+            hosts[host] += c
+            asn[(x['clientAsn'], (x['clientASNDescription'] or '')[:36].replace('|', ' '))] += c
+            if GOOD.search(x['userAgent'] or ''):
+                good[(key, (x['clientASNDescription'] or '')[:24].replace('|', ' '), (x['userAgent'] or '')[:90].replace('|', ' '))] += c
+    L = [f'# Cloudflare 보안 규칙에 걸린 요청 {day} (한국 날짜)', '', f'합계 {sum(hosts.values()):,}건' + (f' (1시간 1만 건 한도에 닿은 시간 {capped}개 — 실제는 더 많음)' if capped else ''), '',
+         '## 규칙별', '', '| 규칙 | 건수 | 많은 사이트 |', '|---|--:|---|']
+    for k, v in sorted(rule.items(), key=lambda t: -sum(t[1].values())):
+        L.append(f'| {k.replace("|", "/")} | {sum(v.values()):,} | ' + ' '.join(f'{h.split(".")[0]} {c:,}' for h, c in v.most_common(6)) + ' |')
+    keys = sorted(rule, key=lambda k: -sum(rule[k].values()))[:6]
+    L += ['', '## 사이트별', '', '| 사이트 | 합계 | ' + ' | '.join(k.replace('|', '/')[:40] for k in keys) + ' |', '|---|--:|' + '--:|' * len(keys)]
+    L += [f'| {h} | {c:,} | ' + ' | '.join(f'{rule[k][h]:,}' for k in keys) + ' |' for h, c in hosts.most_common()]
+    L += ['', '## ASN 상위 25', '', '| ASN | 이름 | 건수 |', '|--:|---|--:|'] + [f'| {n} | {d} | {c:,} |' for (n, d), c in asn.most_common(25)]
+    L += ['', '## 막히면 안 되는 이름(검색·AI 로봇, 우리 수집기)이 걸린 것', '', 'UA 이름만 보므로 사칭도 섞임 — 통신사 이름으로 진짜인지 판단.', '']
+    L += [f'- {c:,} · {k} · {d} · `{u}`' for (k, d, u), c in good.most_common(25)] or ['- 없음']
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f'보안-{day}.md').write_text('\n'.join(L) + '\n', encoding='utf-8')
+    print(f'{day}: {sum(hosts.values()):,}건, 규칙 {len(rule)}개')
+
+
+if __name__ == '__main__':
+    main()
