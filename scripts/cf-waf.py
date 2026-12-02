@@ -1,0 +1,93 @@
+"""guidejung.com 영역 봇 차단 규칙 — 상태 보기·켜기·끄기(되돌리기). 12/2 애드센스 무효 트래픽 제한 대응.
+
+ACTION: status(읽기만) | on | off. 토큰에 'Zone WAF 편집'이 있어야 on/off 가능. 이름이 'gj-'로 시작하는 우리 규칙만 만들고 지운다(다른 규칙은 그대로).
+무료 요금제: 사용자 지정 규칙 5개 중 4개, 속도 제한 1개. 근거 ASN은 reports/cf/bots-2026-12-02.md.
+"""
+import json, os, sys, urllib.error, urllib.request
+
+API = 'https://api.cloudflare.com/client/v4'
+ACTION = os.environ.get('ACTION') or 'status'
+PATH = 'http.request.uri.path'
+
+# 규칙 A(차단): 11/15~12/2 기록에서 봇으로 확인 — 사람 방문 흔적 없음
+A = {132203: '텐센트 클라우드(여행 봇)', 45090: '텐센트 클라우드', 45102: '알리바바 클라우드', 37963: '알리바바 클라우드',
+     62874: 'Web2Objects', 55286: 'B2 Net', 18779: 'EGIHosting', 57043: 'Hostkey', 40676: 'Psychz', 48090: 'DMZHOST',
+     208137: 'FPS12 Feo Prest', 212384: 'Simoresta'}
+# 규칙 B(사람 확인): 서버 임대 업체. VPN 쓰는 사람이 섞일 수 있어 막지 않고 확인만.
+# 한국 통신사·국내 IDC·카카오·네이버·구글(15169)·Cloudflare(13335, WARP·아이클라우드 비공개 릴레이)는 넣지 않는다.
+B = [16509, 14618, 396982, 8075, 24940, 213230, 16276, 14061, 20473, 63949, 31898, 212238, 60068, 203020, 207990, 218785, 197170, 9009,
+     30058, 46635, 396356, 29802, 50300, 59642, 197769, 398324, 9930, 3257, 51167, 12876, 60781, 28753, 30633, 7203, 36352, 8100, 53667,
+     26496, 135377, 136907, 55990, 202425, 49505, 211252, 54290, 62240, 21859, 35916]
+# 누구에게나 열어 둘 것
+OPEN = (f'{PATH} in {{"/ads.txt" "/app-ads.txt" "/robots.txt" "/llms.txt" "/llms-full.txt" "/rss.xml" "/feed" "/feed/" "/399bbd96ca585339cc43eb479173e907.txt"}} '
+        f'or starts_with({PATH}, "/sitemap") or starts_with({PATH}, "/wp-sitemap") or starts_with({PATH}, "/.well-known/")')
+# Cloudflare '확인된 로봇'에 없는 다음(카카오 7625·38099)과 네이버(23576)는 통신사 번호로 뺀다(UA 사칭 불가)
+KR = [7625, 38099, 23576]
+# 확인된 로봇 목록에 없는 AI 검색·우리 수집기 이름(B·C에서만 뺌, A 대역의 사칭은 그대로 차단)
+NAMES = ['perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azureai-searchbot', 'guidejung']
+
+
+def asns(xs):
+    return 'ip.src.asnum in {' + ' '.join(str(x) for x in xs) + '}'
+
+
+RULES = [
+    {'ref': 'gj_skip', 'description': 'gj-S 확인된 로봇·다음·네이버·공개 파일 통과', 'action': 'skip',
+     'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']}, 'expression': f'cf.client.bot or {asns(KR)} or {OPEN}'},
+    {'ref': 'gj_a', 'description': 'gj-A 봇 대역 차단', 'action': 'block', 'expression': asns(A)},
+    {'ref': 'gj_skip2', 'description': 'gj-S2 AI 검색·우리 수집기 이름 통과', 'action': 'skip',
+     'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']},
+     'expression': ' or '.join(f'lower(http.user_agent) contains "{n}"' for n in NAMES)},
+    {'ref': 'gj_b', 'description': 'gj-B 서버 임대 업체 사람 확인', 'action': 'managed_challenge',
+     'expression': f'{asns(B)} and not starts_with({PATH}, "/api/") and not starts_with({PATH}, "/admin/")'},
+]
+RATE = {'ref': 'gj_c', 'description': 'gj-C 10초에 20쪽 넘게 여는 IP 제한', 'action': 'block',
+        'expression': f'(not cf.client.bot and not {PATH} contains "." and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/api/"))',
+        'ratelimit': {'characteristics': ['cf.colo.id', 'ip.src'], 'period': 10, 'requests_per_period': 20, 'mitigation_timeout': 10}}
+PHASES = {'http_request_firewall_custom': RULES, 'http_ratelimit': [RATE]}
+
+
+def call(path, method='GET', body=None):
+    req = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={'Authorization': f'Bearer {os.environ["CLOUDFLARE_API_TOKEN"]}', 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return json.loads(e.read() or b'{}') | {'http': e.code}
+
+
+def main():
+    assert ACTION in ('status', 'on', 'off')
+    for r in RULES + [RATE]:
+        assert len(r['expression']) <= 4096 and r['description'].startswith('gj-')
+    z = call('/zones?name=guidejung.com')['result'][0]['id']
+    fail = False
+    for phase, ours in PHASES.items():
+        url = f'/zones/{z}/rulesets/phases/{phase}/entrypoint'
+        cur = call(url)
+        if cur.get('http') == 404:
+            old = []
+        elif cur.get('success'):
+            old = cur['result'].get('rules', [])
+        else:
+            print(f'{phase}: 읽기 실패 HTTP {cur.get("http")} {cur.get("errors")} — 토큰에 Zone WAF 권한이 필요')
+            fail = True
+            continue
+        print(f'{phase}: 지금 규칙 {len(old)}개', [(x.get('description'), x['action'], x.get('enabled')) for x in old])
+        if ACTION == 'status':
+            continue
+        keep = [{k: v for k, v in x.items() if k not in ('version', 'last_updated')} for x in old if not (x.get('description') or '').startswith('gj-')]
+        new = (ours if ACTION == 'on' else []) + keep
+        r = call(url, 'PUT', {'rules': new})
+        if not r.get('success'):
+            print(f'{phase}: 저장 실패 {r.get("errors")}')
+            fail = True
+            continue
+        print(f'{phase}: 저장 {r["result"].get("last_updated")}', [(x.get('description'), x['action']) for x in r['result'].get('rules', [])])
+    if fail:
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()
