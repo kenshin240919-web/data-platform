@@ -1,0 +1,144 @@
+"""봇 대역·ASN 찾기 — Cloudflare 요청 분석(읽기만, 12/2 애드센스 무효 트래픽 제한 대응).
+
+사이트별로 '확인된 로봇이 아닌' 바깥 요청을 IP·UA로 받아 공개 IP→ASN 목록(iptoasn.com)으로 묶는다.
+공개 저장소라 방문자 IP는 남기지 않고 ASN 합계만 reports/cf/bots-날짜.md 에 쓴다.
+환경변수: DAYS(최대 8), HOSTS(비우면 전체).
+"""
+import bisect, gzip, json, os, re, time, urllib.error, urllib.request
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from ipaddress import ip_address
+from pathlib import Path
+
+T = os.environ['CLOUDFLARE_API_TOKEN']
+DAYS = min(8, int(os.environ.get('DAYS') or 1))
+API = 'https://api.cloudflare.com/client/v4'
+ALL = 'trip,weather,traffic,charge,academy,school,pharmacy,hospital,oil,parking,service,near,rest,pet,minwon,market,benefit,job,cvs,movie,stock,life,gov,auto,trend,product,cal,@,www'
+HOSTS = [('guidejung.com' if h == '@' else f'{h}.guidejung.com') for h in (os.environ.get('HOSTS') or ALL).split(',')]
+BIG = {'trip.guidejung.com'}
+OUT = Path(__file__).resolve().parents[1] / 'reports/cf'
+OLD = re.compile(r'Windows NT 10\.0; Win64; x64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/(\d+)\.[\d.]+ Safari/537\.\d+$')
+
+
+def call(url, body=None):
+    for i in range(5):
+        req = urllib.request.Request(url, method='POST' if body else 'GET', data=json.dumps(body).encode() if body else None,
+                                     headers={'Authorization': f'Bearer {T}', 'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or i == 4:
+                return {'errors': [{'message': f'HTTP {e.code}'}]}
+            time.sleep(60)
+
+
+def asn_table():
+    req = urllib.request.Request('https://iptoasn.com/data/ip2asn-combined.tsv.gz', headers={'User-Agent': 'Mozilla/5.0'})
+    raw = gzip.decompress(urllib.request.urlopen(req, timeout=120).read()).decode('utf-8', 'replace')
+    v = {4: ([], []), 6: ([], [])}
+    for ln in raw.splitlines():
+        a, b, n, cc, name = ln.split('\t', 4)
+        if n == '0':
+            continue
+        x = ip_address(a)
+        v[x.version][0].append(int(x))
+        v[x.version][1].append((int(ip_address(b)), int(n), name))
+    return v
+
+
+def asn(v, ip):
+    try:
+        x = ip_address(ip)
+    except ValueError:
+        return 0, '?'
+    s, d = v[x.version]
+    i = bisect.bisect_right(s, int(x)) - 1
+    return (d[i][1], d[i][2]) if i >= 0 and int(x) <= d[i][0] else (0, '?')
+
+
+Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneTag:$z}){
+ x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:$h,requestSource:"eyeball",verifiedBotCategory:""},orderBy:[count_DESC]){
+  count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName}}}}}"""
+
+
+def main():
+    zone = call(f'{API}/zones?name=guidejung.com')['result'][0]['id']
+    v = asn_table()
+    end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
+    A = defaultdict(lambda: {'req': 0, 'html': 0, 'asset': 0, 'blk': 0, 'old': 0, 'ips': set(), 'ua': Counter(), 'cc': Counter(),
+                             'host': Counter(), 'day': Counter(), 'name': ''})
+    hosts = defaultdict(lambda: defaultdict(lambda: [0, 0, set()]))
+    capped, errs, total = [], [], Counter()
+    for dd in range(DAYS):
+        for h in HOSTS:
+            step = 4 if h in BIG else 24
+            for k in range(0, 24, step):
+                b = end - timedelta(days=dd, hours=k)
+                a = b - timedelta(hours=step)
+                r = call(f'{API}/graphql', {'query': Q, 'variables': {'z': zone, 'a': iso(a), 'b': iso(b), 'h': h}})
+                if r.get('errors'):
+                    errs.append(f'{h} {a:%m-%d}: {r["errors"][0].get("message", "")[:120]}')
+                    continue
+                rows = r['data']['viewer']['zones'][0]['x']
+                if len(rows) >= 10000:
+                    capped.append(f'{h} {a:%m-%d %H}시')
+                for x in rows:
+                    d, c = x['dimensions'], x['count']
+                    n, name = asn(v, d['clientIP'])
+                    e = A[n]
+                    e['name'] = name
+                    e['req'] += c
+                    e['ips'].add(d['clientIP'])
+                    e['cc'][d['clientCountryName']] += c
+                    e['host'][h] += c
+                    e['day'][f'{a:%m-%d}'] += c
+                    ua = d['userAgent'] or '(빈 값)'
+                    e['ua'][ua] += c
+                    m = OLD.search(ua)
+                    if m and int(m[1]) < 120:
+                        e['old'] += c
+                    t = d['edgeResponseContentTypeName']
+                    html = t == 'html' and d['edgeResponseStatus'] == 200
+                    if html:
+                        e['html'] += c
+                    elif t in ('js', 'css', 'woff2', 'png', 'svg', 'webp', 'ico'):
+                        e['asset'] += c
+                    if d['edgeResponseStatus'] in (403, 429, 503):
+                        e['blk'] += c
+                    q = hosts[h][n]
+                    q[0] += c
+                    q[1] += c if html else 0
+                    q[2].add(d['clientIP'])
+                    total[h] += c
+                time.sleep(0.9)
+    L = [f'# 봇 대역 찾기 — 확인된 로봇 제외 바깥 요청, 최근 {DAYS}일(~{end:%Y-%m-%d %H}시 UTC)', '',
+         'ASN은 공개 목록(iptoasn.com)으로 맞춤. 방문자 IP는 저장하지 않음. 표본 집계라 수는 어림.', '',
+         '## 전체 ASN 상위 70', '',
+         '| ASN | 이름 | 나라 | 요청 | HTML 200 | 화면 파일 | 막힘(403 등) | 옛 크롬 | IP 수 | UA 종류 | 많이 온 사이트 |',
+         '|--:|---|---|--:|--:|--:|--:|--:|--:|--:|---|']
+    for n, e in sorted(A.items(), key=lambda t: -t[1]['req'])[:70]:
+        L.append(f'| {n} | {e["name"][:38].replace("|", " ")} | {e["cc"].most_common(1)[0][0]} | {e["req"]:,} | {e["html"]:,} | {e["asset"]:,} | '
+                 f'{e["blk"]:,} | {e["old"]:,} | {len(e["ips"]):,} | {len(e["ua"])} | '
+                 + ' '.join(f'{k.split(".")[0]} {c:,}' for k, c in e['host'].most_common(4)) + ' |')
+    L += ['', '## 사이트별 ASN 상위 12 (HTML 200 기준)', '']
+    for h in HOSTS:
+        if not total[h]:
+            continue
+        L += [f'### {h} — 요청 {total[h]:,}', '', '| ASN | 이름 | 요청 | HTML 200 | IP 수 |', '|--:|---|--:|--:|--:|']
+        for n, q in sorted(hosts[h].items(), key=lambda t: -t[1][1])[:12]:
+            L.append(f'| {n} | {A[n]["name"][:40].replace("|", " ")} | {q[0]:,} | {q[1]:,} | {len(q[2]):,} |')
+        L.append('')
+    L += ['## 상위 30 ASN의 날짜별 요청과 UA 3개', '']
+    for n, e in sorted(A.items(), key=lambda t: -t[1]['req'])[:30]:
+        L.append(f'- **{n} {e["name"][:30]}** ' + ' '.join(f'{k}:{c:,}' for k, c in sorted(e['day'].items())))
+        L += [f'  - {c:,} `{u[:150]}`' for u, c in e['ua'].most_common(3)]
+    L += ['', f'한도(1만 묶음)에 닿은 조회: {len(capped)} {capped[:10]}', f'오류: {errs[:10]}', '']
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f'bots-{end.date()}.md').write_text('\n'.join(L), encoding='utf-8')
+    print(f'ASN {len(A)}개, 요청 {sum(total.values()):,}, 한도 {len(capped)}, 오류 {errs[:3]}')
+
+
+if __name__ == '__main__':
+    main()
