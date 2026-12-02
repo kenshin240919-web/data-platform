@@ -1,0 +1,21 @@
+name: CF cal proxy
+# 척척계산(cal.guidejung.com) Cloudflare 프록시 상태 보기·켜기·끄기(되돌리기) — 수동만(12/2 사용자).
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [status, 'on', 'off']
+        default: status
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACTION: ${{ inputs.action }}
+        run: python3 scripts/cf-cal-proxy.py
