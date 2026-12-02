@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       days:
-        description: 며칠치(최대 8)
+        description: 며칠치(최대 30)
         default: '8'
       hosts:
         description: 하위 도메인(쉼표, 비우면 전체)
@@ -14,7 +14,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - env:

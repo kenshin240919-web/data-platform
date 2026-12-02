@@ -2,7 +2,7 @@
 
 사이트별로 '확인된 로봇이 아닌' 바깥 요청을 IP·UA로 받아 공개 IP→ASN 목록(iptoasn.com)으로 묶는다.
 공개 저장소라 방문자 IP는 남기지 않고 ASN 합계만 reports/cf/bots-날짜.md 에 쓴다.
-환경변수: DAYS(최대 8), HOSTS(비우면 전체).
+환경변수: DAYS(최대 30), HOSTS(비우면 전체).
 """
 import bisect, gzip, json, os, re, time, urllib.error, urllib.request
 from collections import Counter, defaultdict
@@ -11,7 +11,7 @@ from ipaddress import ip_address
 from pathlib import Path
 
 T = os.environ['CLOUDFLARE_API_TOKEN']
-DAYS = min(8, int(os.environ.get('DAYS') or 1))
+DAYS = min(30, int(os.environ.get('DAYS') or 1))
 API = 'https://api.cloudflare.com/client/v4'
 ALL = 'trip,weather,traffic,charge,academy,school,pharmacy,hospital,oil,parking,service,near,rest,pet,minwon,market,benefit,job,cvs,movie,stock,life,gov,auto,trend,product,cal,@,www'
 HOSTS = [('guidejung.com' if h == '@' else f'{h}.guidejung.com') for h in (os.environ.get('HOSTS') or ALL).split(',')]
