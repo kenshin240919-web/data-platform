@@ -16,7 +16,7 @@ OUT = Path(__file__).resolve().parents[1] / 'reports/cf'
 GOOD = re.compile(r'Googlebot|Mediapartners|AdsBot|Google-InspectionTool|Yeti|Daum|bingbot|kakaotalk|Perplexity|ChatGPT|OAI-SearchBot|GPTBot|Claude|GuideJung|guidejung-alert', re.I)
 Q = """query($z:String!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){
  x: firewallEventsAdaptive(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b},orderBy:[datetime_ASC]){
-  action source description ruleId clientAsn clientASNDescription clientCountryName clientRequestHTTPHost userAgent sampleInterval clientIP clientRequestPath clientRequestQuery datetime}}}}"""
+  action source description ruleId clientAsn clientASNDescription clientCountryName clientRequestHTTPHost userAgent sampleInterval clientIP clientRequestPath clientRequestHTTPMethodName datetime}}}}"""
 
 
 def call(url, body=None):
@@ -62,7 +62,7 @@ def main():
                 e['t'].append(x['datetime'])
                 e['h'][host.split('.')[0]] += c
                 e['p'][x['clientRequestPath'][:50]] += c
-                e['q'] += c if '_rsc' in (x['clientRequestQuery'] or '') else 0
+                e['q'] += c if x['clientRequestHTTPMethodName'] == 'GET' else 0
             if GOOD.search(x['userAgent'] or ''):
                 good[(key, (x['clientASNDescription'] or '')[:24].replace('|', ' '), (x['userAgent'] or '')[:90].replace('|', ' '))] += c
     L = [f'# Cloudflare 보안 규칙에 걸린 요청 {day} (한국 날짜)', '', f'합계 {sum(hosts.values()):,}건' + (f' (1시간 1만 건 한도에 닿은 시간 {capped}개 — 실제는 더 많음)' if capped else ''), '',
@@ -73,7 +73,7 @@ def main():
     L += ['', '## 사이트별', '', '| 사이트 | 합계 | ' + ' | '.join(k.replace('|', '/')[:40] for k in keys) + ' |', '|---|--:|' + '--:|' * len(keys)]
     L += [f'| {h} | {c:,} | ' + ' | '.join(f'{rule[k][h]:,}' for k in keys) + ' |' for h, c in hosts.most_common()]
     L += ['', '## ASN 상위 25', '', '| ASN | 이름 | 건수 |', '|--:|---|--:|'] + [f'| {n} | {d} | {c:,} |' for (n, d), c in asn.most_common(25)]
-    L += ['', f'## 속도 제한(gj-C)에 걸린 방문자 {len(rate)}명(IP·UA 묶음) — 많은 순 30', '', '| 건수 | 통신사 | 사이트 | 시각(KST) | 다른 경로 수 | _rsc | 많이 걸린 경로 | UA |', '|--:|---|---|---|--:|--:|---|---|']
+    L += ['', f'## 속도 제한(gj-C)에 걸린 방문자 {len(rate)}명(IP·UA 묶음) — 많은 순 30', '', f'GET {sum(e["q"] for e in rate.values()):,}건 · GET이 한 번이라도 막힌 방문자 {sum(e["q"] > 0 for e in rate.values())}명 (HEAD는 Next 링크 미리 받기 — 사람이 누른 것이 아님)', '', '| 건수 | 통신사 | 사이트 | 시각(KST) | 다른 경로 수 | GET | 많이 걸린 경로 | UA |', '|--:|---|---|---|--:|--:|---|---|']
     hm = lambda t: f"{datetime.fromisoformat(t.replace('Z', '+00:00')).astimezone(KST):%H:%M}"  # noqa: E731
     for e in sorted(rate.values(), key=lambda e: -e['n'])[:30]:
         L.append(f"| {e['n']:,} | {e['asn']} | {' '.join(e['h'])} | {hm(min(e['t']))}~{hm(max(e['t']))} | {len(e['p'])} | {e['q']:,} | "

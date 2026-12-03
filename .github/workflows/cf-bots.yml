@@ -28,4 +28,4 @@ jobs:
         run: python3 scripts/cf-bots.py
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/cf && (git diff --cached --quiet || (git commit -qm "봇 대역(ASN) 보고서" && git pull --rebase -q && git push -q))
+          git add reports/cf && (git diff --cached --quiet || (git commit -qm "봇 대역(ASN) 보고서" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done))
