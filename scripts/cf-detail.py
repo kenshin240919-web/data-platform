@@ -17,7 +17,7 @@ HOURS = int(os.environ.get('HOURS') or 24)
 KST = timezone(timedelta(hours=9))
 Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneTag:$z}){
  x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:$h,requestSource:"eyeball"},orderBy:[count_DESC]){
-  count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName clientRequestPath clientRequestQuery clientRequestHTTPMethodName clientRefererHost securityAction securitySource}}}}}"""
+  count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName clientRequestPath clientRequestQuery clientRequestHTTPMethodName securityAction securitySource}}}}}"""
 
 
 def short(p):
@@ -32,7 +32,7 @@ def main():
     v = b.asn_table()
     rt = b.ris_table(v)
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    G = defaultdict(lambda: {'n': 0, 'ips': set(), 'path': Counter(), 'st': Counter(), 'ct': Counter(), 'm': Counter(), 'ref': Counter(), 'sec': Counter(), 'hr': Counter(), 'q': Counter()})
+    G = defaultdict(lambda: {'n': 0, 'ips': set(), 'path': Counter(), 'st': Counter(), 'ct': Counter(), 'm': Counter(), 'sec': Counter(), 'hr': Counter(), 'q': Counter()})
     tot = defaultdict(lambda: [0, set()])
     errs, capped = [], 0
     for h in b.HOSTS:
@@ -59,7 +59,6 @@ def main():
                 g['st'][d['edgeResponseStatus']] += c
                 g['ct'][d['edgeResponseContentTypeName']] += c
                 g['m'][d['clientRequestHTTPMethodName']] += c
-                g['ref'][d['clientRefererHost'] or '없음'] += c
                 g['sec'][f"{d['securitySource']}/{d['securityAction']}"] += c
                 g['hr'][f'{a.astimezone(KST):%H}'] += c
                 for q in re.findall(r'[?&]([A-Za-z_]{1,20})=', d['clientRequestQuery'] or ''):
@@ -75,7 +74,7 @@ def main():
         for (m, h, ua), g in [t for t in sorted(G.items(), key=lambda t: -t[1]['n']) if t[0][0] == n][:25]:
             L += [f"- **{g['n']:,}** {h} · IP {len(g['ips'])} · `{ua[:170]}`",
                   f"  - 경로 {top(g['path'], 7)}",
-                  f"  - 상태 {top(g['st'])} · 종류 {top(g['ct'])} · 방식 {top(g['m'])} · 리퍼러 {top(g['ref'], 3)} · 보안 {top(g['sec'], 4)}",
+                  f"  - 상태 {top(g['st'])} · 종류 {top(g['ct'])} · 방식 {top(g['m'])} · 보안 {top(g['sec'], 4)}",
                   f"  - 시각(KST, 묶음 시작) {' '.join(f'{k}시:{c:,}' for k, c in sorted(g['hr'].items()))}" + (f" · 쿼리 이름 {top(g['q'], 8)}" if g['q'] else '')]
         L.append('')
     (b.OUT / f"상세-{end.astimezone(KST):%Y-%m-%d}-{'_'.join(map(str, sorted(ASNS)))}.md").write_text('\n'.join(L), encoding='utf-8')
