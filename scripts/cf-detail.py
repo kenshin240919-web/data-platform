@@ -27,7 +27,7 @@ def ask(v):  # 요금제에 없는 칸은 빼고 다시
         m = re.search(r"access to the field '(\w+)'", str(r.get('errors') or ''))
         if not m:
             break
-        Q = re.sub(rf'{m[1]}', '', Q, flags=re.I)
+        Q = ' '.join(w for w in Q.replace('}', ' } ').replace('{', ' { ').split() if w.lower() != m[1])
         print('뺀 칸', m[1])
     return r
 
