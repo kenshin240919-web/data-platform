@@ -11,8 +11,8 @@ from ipaddress import ip_address
 from pathlib import Path
 
 T = os.environ['CLOUDFLARE_API_TOKEN']
-DAYS = min(30, int(os.environ.get('DAYS') or 1))
-HOURS = min(DAYS * 24, int(os.environ.get('HOURS') or DAYS * 24))  # 규칙을 켠 뒤만 볼 때
+DAYS = 1 if os.environ.get('DAY') else min(30, int(os.environ.get('DAYS') or 1))
+HOURS = 24 if os.environ.get('DAY') else min(DAYS * 24, int(os.environ.get('HOURS') or DAYS * 24))  # 규칙을 켠 뒤만 볼 때
 API = 'https://api.cloudflare.com/client/v4'
 ALL = 'trip,weather,traffic,charge,academy,school,pharmacy,hospital,oil,parking,service,near,rest,pet,minwon,market,benefit,job,cvs,movie,stock,life,gov,auto,trend,product,cal,@,www'
 HOSTS = [('guidejung.com' if h == '@' else f'{h}.guidejung.com') for h in (os.environ.get('HOSTS') or ALL).split(',')]

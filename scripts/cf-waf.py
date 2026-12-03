@@ -1,7 +1,7 @@
 """guidejung.com 영역 봇 차단 규칙 — 상태 보기·켜기·끄기(되돌리기). 12/2 애드센스 무효 트래픽 제한 대응.
 
 ACTION: status(읽기만) | on | off. 토큰에 'Zone WAF 편집'이 있어야 on/off 가능. 이름이 'gj-'로 시작하는 우리 규칙만 만들고 지운다(다른 규칙은 그대로).
-무료 요금제: 사용자 지정 규칙 5개 중 gj 4개(D를 켜면 5개 = 한도), 속도 제한 1개. 자리가 모자라면 B·D(둘 다 사람 확인)를 한 줄로 합칠 수 있음. 근거 ASN은 reports/cf/bots-2026-12-02.md.
+무료 요금제: 사용자 지정 규칙 5개 중 gj 4개(D를 켜면 5개 = 한도), 속도 제한 1개. 자리가 모자라면 B·D(둘 다 사람 확인)를 한 줄로 합칠 수 있음. 근거 ASN은 reports/cf/bots-2026-12-02-17일.md.
 """
 import json, os, sys, urllib.error, urllib.request
 
