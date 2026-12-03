@@ -95,9 +95,10 @@ def main():
     v = asn_table()
     rt = ris_table(v)
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    day = os.environ.get('DAY') or ''
+    kst, day = timezone(timedelta(hours=9)), os.environ.get('DAY') or ''
+    if os.environ.get('END'):  # 켜기 전후 비교: END=2026-12-03T20:54 (한국 시각)
+        end = datetime.strptime(os.environ['END'], '%Y-%m-%dT%H:%M').replace(tzinfo=kst).astimezone(timezone.utc)
     if day:
-        kst = timezone(timedelta(hours=9))
         day = f'{datetime.now(kst) - timedelta(days=1):%Y-%m-%d}' if day == 'yesterday' else day
         end = (datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=kst) + timedelta(days=1)).astimezone(timezone.utc)
     iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
@@ -165,6 +166,8 @@ def main():
                     q[2].add(d['clientIP'])
                     total[h] += c
                 time.sleep(0.9)
+    if os.environ.get('END'):
+        day = f'{end.astimezone(kst):%Y-%m-%d_%H%M}까지{HOURS}시간'
     L = [f'# 봇 대역 찾기 — 확인된 로봇 제외 바깥 요청, ' + (f'{day} 하루(한국 날짜)' if day else f'최근 {HOURS}시간(~{end:%Y-%m-%d %H}시 UTC)'), '',
          f'- **한국 밖 HTML 200 쪽수: {ab["html"]:,}**', f'- **화면 파일을 받은 한국 밖 요청 수: {ab["asset"]:,}**', f'- **막힌 건수(한국 밖 403·429·503): {ab["blk"]:,}**', '',
          '세 줄은 확인된 로봇·AI 검색 로봇·우리 수집기·구글(AS15169) 제외, 사람 확인을 통과한 방문은 들어감.', '',
