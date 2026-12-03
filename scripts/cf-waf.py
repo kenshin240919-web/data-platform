@@ -26,8 +26,8 @@ KR = [7625, 38099, 23576]
 # 확인된 로봇 목록에 없는 AI 검색·우리 수집기 이름(B·C에서만 뺌, A 대역의 사칭은 그대로 차단)
 NAMES = ['perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azureai-searchbot', 'guidejung']
 
-# 규칙 D(한국 밖 HTML 사람 확인, 12/3): 켜기 전 사용자 승인. 구글(15169)은 애드센스 심사 직원(mokka.corp.google.com)·플레이 점검이 와서 뺀다.
-ENABLE_D = False
+# 규칙 D(한국 밖 HTML 사람 확인): 12/3 사용자 승인으로 켬. 구글(15169)은 애드센스 심사 직원(mokka.corp.google.com)·플레이 점검이 와서 뺀다.
+ENABLE_D = True
 
 
 def asns(xs):
@@ -46,9 +46,9 @@ RULES = [
 ] + ([{'ref': 'gj_d', 'description': 'gj-D 한국 밖 HTML 사람 확인', 'action': 'managed_challenge',
         'expression': f'ip.src.country ne "KR" and ip.src.asnum ne 15169 and not {PATH} contains "." and not starts_with({PATH}, "/api/") '
                       f'and not starts_with({PATH}, "/admin/") and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/cdn-cgi/")'}] if ENABLE_D else [])
-RATE = {'ref': 'gj_c', 'description': 'gj-C 10초에 20쪽 넘게 여는 IP 제한', 'action': 'block',
+RATE = {'ref': 'gj_c', 'description': 'gj-C 10초에 100쪽 넘게 여는 IP 제한', 'action': 'block',
         'expression': f'(not cf.client.bot and not {PATH} contains "." and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/api/"))',
-        'ratelimit': {'characteristics': ['cf.colo.id', 'ip.src'], 'period': 10, 'requests_per_period': 20, 'mitigation_timeout': 10}}
+        'ratelimit': {'characteristics': ['cf.colo.id', 'ip.src'], 'period': 10, 'requests_per_period': 100, 'mitigation_timeout': 10}}
 PHASES = {'http_request_firewall_custom': RULES, 'http_ratelimit': [RATE]}
 
 
