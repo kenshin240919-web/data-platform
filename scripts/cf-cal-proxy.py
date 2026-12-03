@@ -1,4 +1,4 @@
-"""cal.guidejung.com(척척계산, GitHub Pages) Cloudflare 프록시 상태 보기·켜기·끄기 — cal CNAME 레코드 하나만 건드린다.
+"""GitHub Pages 사이트(cal 척척계산·life 생활정보가이드) Cloudflare 프록시 상태 보기·켜기·끄기 — 고른 사이트(SITE)의 CNAME 레코드 하나만 건드린다.
 
 ACTION: status(읽기만) | on | off(되돌리기). 다른 레코드·영역 설정은 바꾸지 않는다.
 """
@@ -6,7 +6,8 @@ import json, os, sys, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 
 API = 'https://api.cloudflare.com/client/v4'
-HOST, TARGET = 'cal.guidejung.com', 'kenshin240919-web.github.io'
+SITE = os.environ.get('SITE') or 'cal'
+HOST, TARGET = f'{SITE}.guidejung.com', 'kenshin240919-web.github.io'
 ACTION = os.environ.get('ACTION') or 'status'
 
 
@@ -27,7 +28,7 @@ def need(r, what):
 
 
 def main():
-    assert ACTION in ('status', 'on', 'off')
+    assert ACTION in ('status', 'on', 'off') and SITE in ('cal', 'life')
     z = need(call('/zones?name=guidejung.com'), '영역')[0]['id']
     recs = need(call(f'/zones/{z}/dns_records?name={HOST}'), 'DNS 레코드')
     for r in recs:
@@ -52,9 +53,9 @@ def main():
         return
     # 예상과 다른 레코드면 멈춘다
     if len(recs) != 1 or recs[0]['type'] != 'CNAME' or recs[0]['content'] != TARGET:
-        sys.exit('cal 레코드가 예상과 다릅니다 — 아무것도 바꾸지 않음')
+        sys.exit(f'{SITE} 레코드가 예상과 다릅니다 — 아무것도 바꾸지 않음')
     r = need(call(f'/zones/{z}/dns_records/{recs[0]["id"]}', 'PATCH', {'proxied': ACTION == 'on'}), '변경')
-    print(datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'), '프록시 →', r['proxied'])
+    print(datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'), HOST, '프록시 →', r['proxied'])
 
 
 main()
