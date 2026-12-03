@@ -4,7 +4,7 @@
 공개 저장소라 방문자 IP는 남기지 않고 ASN 합계만 reports/cf/bots-날짜.md 에 쓴다.
 환경변수: DAYS(최대 30), HOSTS(비우면 전체).
 """
-import bisect, csv, gzip, io, json, os, re, time, urllib.error, urllib.request
+import bisect, gzip, json, os, re, time, urllib.error, urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
@@ -48,15 +48,28 @@ def asn_table():
     return v
 
 
-def asn_table2():  # iptoasn에 없는 IP만 두 번째 공개 목록으로(IP는 밖으로 보내지 않고 목록을 받아 맞춤)
-    v = {4: ([], []), 6: ([], [])}
+def ris_table(v):  # iptoasn에 없는 IP는 RIPE RIS 라우팅 목록(가장 긴 대역)으로 — IP는 밖으로 보내지 않고 목록을 받아 맞춤
+    names = {n: nm for k in v for _, n, nm in v[k][1]}
+    t = {4: defaultdict(dict), 6: defaultdict(dict)}
     for k in (4, 6):
-        req = urllib.request.Request(f'https://cdn.jsdelivr.net/npm/@ip-location-db/asn/asn-ipv{k}.csv', headers={'User-Agent': 'Mozilla/5.0'})
-        rows = csv.reader(io.TextIOWrapper(urllib.request.urlopen(req, timeout=180), 'utf-8', 'replace'))
-        for a, b, n, name in sorted(((int(ip_address(r[0])), int(ip_address(r[1])), int(r[2]), r[3]) for r in rows if len(r) > 3)):
-            v[k][0].append(a)
-            v[k][1].append((b, n, name))
-    return v
+        req = urllib.request.Request(f'https://www.ris.ripe.net/dumps/riswhoisdump.IPv{k}.gz', headers={'User-Agent': 'Mozilla/5.0'})
+        for ln in gzip.decompress(urllib.request.urlopen(req, timeout=180).read()).decode('ascii', 'replace').splitlines():
+            c = ln.split('	')
+            if len(c) == 3 and c[0].isdigit() and int(c[2]) >= 10:
+                a, m = c[1].split('/')
+                t[k][int(m)][int(ip_address(a))] = int(c[0])
+    return t, names
+
+
+def ris(tn, ip):
+    t, names = tn
+    x = ip_address(ip)
+    w = 32 if x.version == 4 else 128
+    for m in sorted(t[x.version], reverse=True):
+        n = t[x.version][m].get(int(x) >> (w - m) << (w - m))
+        if n and m >= 8:
+            return n, names.get(n, '(이름 없음)') + ' (RIS)'
+    return 0, '?'
 
 
 def asn(v, ip):
@@ -76,7 +89,8 @@ Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneT
 
 def main():
     zone = call(f'{API}/zones?name=guidejung.com')['result'][0]['id']
-    v, v2 = asn_table(), asn_table2()
+    v = asn_table()
+    rt = ris_table(v)
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
     A = defaultdict(lambda: {'req': 0, 'html': 0, 'asset': 0, 'blk': 0, 'old': 0, 'ips': set(), 'ua': Counter(), 'cc': Counter(),
@@ -103,7 +117,7 @@ def main():
                     d, c = x['dimensions'], x['count']
                     n, name = asn(v, d['clientIP'])
                     if not n:
-                        n, name = asn(v2, d['clientIP'])
+                        n, name = ris(rt, d['clientIP'])
                     e = A[n]
                     e['name'] = name
                     e['req'] += c
