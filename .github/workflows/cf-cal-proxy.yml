@@ -25,5 +25,7 @@ jobs:
           ACTION: ${{ inputs.action }}
         run: python3 scripts/cf-cal-proxy.py
       # GitHub 서버(AS8075)는 gj-B 사람 확인 대상 — 403 + cf-mitigated: challenge 면 규칙이 이 사이트에도 걸리는 것
-      - run: curl -s -D - -o /dev/null -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0.0.0 Safari/537.36" https://${{ inputs.site }}.guidejung.com/ | grep -iE "^HTTP|cf-mitigated|cf-ray|^server"; curl -s -o /dev/null -w "ads.txt %{http_code}
-" https://${{ inputs.site }}.guidejung.com/ads.txt
+      - if: inputs.action == 'status'
+        run: |
+          curl -s -D - -o /dev/null -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0.0.0 Safari/537.36" "https://${{ inputs.site }}.guidejung.com/" | grep -iE "^HTTP|cf-mitigated|cf-ray" || true
+          curl -s -o /dev/null -w "ads.txt %{http_code}\n" "https://${{ inputs.site }}.guidejung.com/ads.txt"
