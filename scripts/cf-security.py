@@ -16,7 +16,7 @@ OUT = Path(__file__).resolve().parents[1] / 'reports/cf'
 GOOD = re.compile(r'Googlebot|Mediapartners|AdsBot|Google-InspectionTool|Yeti|Daum|bingbot|kakaotalk|Perplexity|ChatGPT|OAI-SearchBot|GPTBot|Claude|GuideJung|guidejung-alert', re.I)
 Q = """query($z:String!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){
  x: firewallEventsAdaptive(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b},orderBy:[datetime_ASC]){
-  action source description ruleId clientAsn clientASNDescription clientCountryName clientRequestHTTPHost userAgent sampleInterval}}}}"""
+  action source description ruleId clientAsn clientASNDescription clientCountryName clientRequestHTTPHost userAgent sampleInterval clientIP clientRequestPath clientRequestQuery datetime}}}}"""
 
 
 def call(url, body=None):
@@ -38,7 +38,7 @@ def main():
     zone = call(f'{API}/zones?name=guidejung.com')['result'][0]['id']
     iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
     rule, asn, good, capped = defaultdict(Counter), Counter(), Counter(), 0
-    names, hosts = {}, Counter()
+    hosts, rate = Counter(), {}
     for h in range(24):
         a = start + timedelta(hours=h)
         r = call(f'{API}/graphql', {'query': Q, 'variables': {'z': zone, 'a': iso(a), 'b': iso(a + timedelta(hours=1))}})
@@ -55,6 +55,14 @@ def main():
             rule[key][host] += c
             hosts[host] += c
             asn[(x['clientAsn'], (x['clientASNDescription'] or '')[:36].replace('|', ' '))] += c
+            if x['source'] == 'ratelimit':  # 사람을 막았는지 보려고 같은 IP·UA끼리(IP는 묶는 데만 쓰고 남기지 않음)
+                e = rate.setdefault((x['clientIP'], x['userAgent']), {'n': 0, 'asn': (x['clientASNDescription'] or '')[:24], 'ua': x['userAgent'] or '',
+                                                                   't': [], 'h': Counter(), 'p': Counter(), 'q': 0})
+                e['n'] += c
+                e['t'].append(x['datetime'])
+                e['h'][host.split('.')[0]] += c
+                e['p'][x['clientRequestPath'][:50]] += c
+                e['q'] += c if '_rsc' in (x['clientRequestQuery'] or '') else 0
             if GOOD.search(x['userAgent'] or ''):
                 good[(key, (x['clientASNDescription'] or '')[:24].replace('|', ' '), (x['userAgent'] or '')[:90].replace('|', ' '))] += c
     L = [f'# Cloudflare 보안 규칙에 걸린 요청 {day} (한국 날짜)', '', f'합계 {sum(hosts.values()):,}건' + (f' (1시간 1만 건 한도에 닿은 시간 {capped}개 — 실제는 더 많음)' if capped else ''), '',
@@ -65,6 +73,11 @@ def main():
     L += ['', '## 사이트별', '', '| 사이트 | 합계 | ' + ' | '.join(k.replace('|', '/')[:40] for k in keys) + ' |', '|---|--:|' + '--:|' * len(keys)]
     L += [f'| {h} | {c:,} | ' + ' | '.join(f'{rule[k][h]:,}' for k in keys) + ' |' for h, c in hosts.most_common()]
     L += ['', '## ASN 상위 25', '', '| ASN | 이름 | 건수 |', '|--:|---|--:|'] + [f'| {n} | {d} | {c:,} |' for (n, d), c in asn.most_common(25)]
+    L += ['', f'## 속도 제한(gj-C)에 걸린 방문자 {len(rate)}명(IP·UA 묶음) — 많은 순 30', '', '| 건수 | 통신사 | 사이트 | 시각(KST) | 다른 경로 수 | _rsc | 많이 걸린 경로 | UA |', '|--:|---|---|---|--:|--:|---|---|']
+    hm = lambda t: f"{datetime.fromisoformat(t.replace('Z', '+00:00')).astimezone(KST):%H:%M}"  # noqa: E731
+    for e in sorted(rate.values(), key=lambda e: -e['n'])[:30]:
+        L.append(f"| {e['n']:,} | {e['asn']} | {' '.join(e['h'])} | {hm(min(e['t']))}~{hm(max(e['t']))} | {len(e['p'])} | {e['q']:,} | "
+                 + ' '.join(f'{p}({n})' for p, n in e['p'].most_common(4)).replace('|', ' ') + f" | {e['ua'][:150].replace('|', ' ')} |")
     L += ['', '## 막히면 안 되는 이름(검색·AI 로봇, 우리 수집기)이 걸린 것', '', 'UA 이름만 보므로 사칭도 섞임 — 통신사 이름으로 진짜인지 판단.', '']
     L += [f'- {c:,} · {k} · {d} · `{u}`' for (k, d, u), c in good.most_common(25)] or ['- 없음']
     OUT.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,7 @@ from pathlib import Path
 
 T = os.environ['CLOUDFLARE_API_TOKEN']
 DAYS = min(30, int(os.environ.get('DAYS') or 1))
+HOURS = min(DAYS * 24, int(os.environ.get('HOURS') or DAYS * 24))  # 규칙을 켠 뒤만 볼 때
 API = 'https://api.cloudflare.com/client/v4'
 ALL = 'trip,weather,traffic,charge,academy,school,pharmacy,hospital,oil,parking,service,near,rest,pet,minwon,market,benefit,job,cvs,movie,stock,life,gov,auto,trend,product,cal,@,www'
 HOSTS = [('guidejung.com' if h == '@' else f'{h}.guidejung.com') for h in (os.environ.get('HOSTS') or ALL).split(',')]
@@ -76,7 +77,9 @@ def main():
             step = 4 if h in BIG else 24
             for k in range(0, 24, step):
                 b = end - timedelta(days=dd, hours=k)
-                a = b - timedelta(hours=step)
+                a = max(b - timedelta(hours=step), end - timedelta(hours=HOURS))
+                if a >= b:
+                    continue
                 r = call(f'{API}/graphql', {'query': Q, 'variables': {'z': zone, 'a': iso(a), 'b': iso(b), 'h': h}})
                 if r.get('errors'):
                     errs.append(f'{h} {a:%m-%d}: {r["errors"][0].get("message", "")[:120]}')
@@ -113,7 +116,7 @@ def main():
                     q[2].add(d['clientIP'])
                     total[h] += c
                 time.sleep(0.9)
-    L = [f'# 봇 대역 찾기 — 확인된 로봇 제외 바깥 요청, 최근 {DAYS}일(~{end:%Y-%m-%d %H}시 UTC)', '',
+    L = [f'# 봇 대역 찾기 — 확인된 로봇 제외 바깥 요청, 최근 {HOURS}시간(~{end:%Y-%m-%d %H}시 UTC)', '',
          'ASN은 공개 목록(iptoasn.com)으로 맞춤. 방문자 IP는 저장하지 않음. 표본 집계라 수는 어림.', '',
          '## 전체 ASN 상위 70', '',
          '| ASN | 이름 | 나라 | 요청 | HTML 200 | 화면 파일 | 막힘(403 등) | 옛 크롬 | IP 수 | UA 종류 | 많이 온 사이트 |',
