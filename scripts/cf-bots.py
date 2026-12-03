@@ -4,7 +4,7 @@
 공개 저장소라 방문자 IP는 남기지 않고 ASN 합계만 reports/cf/bots-날짜.md 에 쓴다.
 환경변수: DAYS(최대 30), HOSTS(비우면 전체).
 """
-import bisect, gzip, json, os, re, time, urllib.error, urllib.request
+import bisect, csv, gzip, io, json, os, re, time, urllib.error, urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
@@ -48,6 +48,17 @@ def asn_table():
     return v
 
 
+def asn_table2():  # iptoasn에 없는 IP만 두 번째 공개 목록으로(IP는 밖으로 보내지 않고 목록을 받아 맞춤)
+    v = {4: ([], []), 6: ([], [])}
+    for k in (4, 6):
+        req = urllib.request.Request(f'https://cdn.jsdelivr.net/npm/@ip-location-db/asn/asn-ipv{k}.csv', headers={'User-Agent': 'Mozilla/5.0'})
+        rows = csv.reader(io.TextIOWrapper(urllib.request.urlopen(req, timeout=180), 'utf-8', 'replace'))
+        for a, b, n, name in sorted(((int(ip_address(r[0])), int(ip_address(r[1])), int(r[2]), r[3]) for r in rows if len(r) > 3)):
+            v[k][0].append(a)
+            v[k][1].append((b, n, name))
+    return v
+
+
 def asn(v, ip):
     try:
         x = ip_address(ip)
@@ -65,13 +76,14 @@ Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneT
 
 def main():
     zone = call(f'{API}/zones?name=guidejung.com')['result'][0]['id']
-    v = asn_table()
+    v, v2 = asn_table(), asn_table2()
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
     A = defaultdict(lambda: {'req': 0, 'html': 0, 'asset': 0, 'blk': 0, 'old': 0, 'ips': set(), 'ua': Counter(), 'cc': Counter(),
                              'host': Counter(), 'day': Counter(), 'name': ''})
     hosts = defaultdict(lambda: defaultdict(lambda: [0, 0, set()]))
     capped, errs, total = [], [], Counter()
+    uas = defaultdict(lambda: [0, set(), set(), Counter(), Counter()])
     for dd in range(DAYS):
         for h in HOSTS:
             step = 4 if h in BIG else 24
@@ -90,6 +102,8 @@ def main():
                 for x in rows:
                     d, c = x['dimensions'], x['count']
                     n, name = asn(v, d['clientIP'])
+                    if not n:
+                        n, name = asn(v2, d['clientIP'])
                     e = A[n]
                     e['name'] = name
                     e['req'] += c
@@ -99,6 +113,13 @@ def main():
                     e['day'][f'{a:%m-%d}'] += c
                     ua = d['userAgent'] or '(빈 값)'
                     e['ua'][ua] += c
+                    if d['clientCountryName'] != 'KR' and d['edgeResponseStatus'] == 200 and d['edgeResponseContentTypeName'] == 'html':
+                        u = uas[ua]
+                        u[0] += c
+                        u[1].add(d['clientIP'])
+                        u[2].add(n)
+                        u[3][h] += c
+                        u[4][d['clientCountryName']] += c
                     m = OLD.search(ua)
                     if m and int(m[1]) < 120:
                         e['old'] += c
@@ -133,7 +154,11 @@ def main():
         for n, q in sorted(hosts[h].items(), key=lambda t: -t[1][1])[:12]:
             L.append(f'| {n} | {A[n]["name"][:40].replace("|", " ")} | {q[0]:,} | {q[1]:,} | {len(q[2]):,} |')
         L.append('')
-    L += ['## 상위 30 ASN의 날짜별 요청과 UA 3개', '']
+    L += ['## 한국 밖에서 HTML 200을 받은 UA 상위 15 (통신사가 흩어진 봇 찾기)', '', '| HTML 200 | IP 수 | ASN 수 | 많은 나라 | 많은 사이트 | UA |', '|--:|--:|--:|---|---|---|']
+    for ua, (c, ips, ns, hs, cc) in sorted(uas.items(), key=lambda t: -t[1][0])[:15]:
+        L.append(f'| {c:,} | {len(ips):,} | {len(ns):,} | ' + ' '.join(f'{k} {x:,}' for k, x in cc.most_common(4)) + ' | '
+                 + ' '.join(f'{k.split(".")[0]} {x:,}' for k, x in hs.most_common(6)) + f' | {ua[:140].replace("|", " ")} |')
+    L += ['', '## 상위 30 ASN의 날짜별 요청과 UA 3개', '']
     for n, e in sorted(A.items(), key=lambda t: -t[1]['req'])[:30]:
         L.append(f'- **{n} {e["name"][:30]}** ' + ' '.join(f'{k}:{c:,}' for k, c in sorted(e['day'].items())))
         L += [f'  - {c:,} `{u[:150]}`' for u, c in e['ua'].most_common(3)]
