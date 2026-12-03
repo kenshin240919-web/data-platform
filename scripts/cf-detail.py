@@ -20,6 +20,18 @@ Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneT
   count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName clientRequestPath clientRequestQuery clientRequestHTTPMethodName securityAction securitySource}}}}}"""
 
 
+def ask(v):  # 요금제에 없는 칸은 빼고 다시
+    global Q
+    for _ in range(8):
+        r = b.call(f'{b.API}/graphql', {'query': Q, 'variables': v})
+        m = re.search(r"access to the field '(\w+)'", str(r.get('errors') or ''))
+        if not m:
+            break
+        Q = re.sub(rf'{m[1]}', '', Q, flags=re.I)
+        print('뺀 칸', m[1])
+    return r
+
+
 def short(p):
     p = re.sub(r'/(place|food|stay|shop|course|festival|academy|hospital|pharmacy|store|center|parking|animal|market|photo)/[^/]+', r'/\1/*', p)
     p = re.sub(r'^/_next/.*', '/_next/*', p)
@@ -40,7 +52,7 @@ def main():
         for k in range(0, HOURS, step):
             e = end - timedelta(hours=k)
             a = max(e - timedelta(hours=step), end - timedelta(hours=HOURS))
-            r = b.call(f'{b.API}/graphql', {'query': Q, 'variables': {'z': zone, 'a': a.isoformat().replace('+00:00', 'Z'), 'b': e.isoformat().replace('+00:00', 'Z'), 'h': h}})
+            r = ask({'z': zone, 'a': a.isoformat().replace('+00:00', 'Z'), 'b': e.isoformat().replace('+00:00', 'Z'), 'h': h})
             if r.get('errors'):
                 errs.append(f'{h}: {r["errors"][0].get("message", "")[:150]}')
                 break
@@ -59,9 +71,9 @@ def main():
                 g['st'][d['edgeResponseStatus']] += c
                 g['ct'][d['edgeResponseContentTypeName']] += c
                 g['m'][d['clientRequestHTTPMethodName']] += c
-                g['sec'][f"{d['securitySource']}/{d['securityAction']}"] += c
+                g['sec'][f"{d.get('securitySource')}/{d.get('securityAction')}"] += c
                 g['hr'][f'{a.astimezone(KST):%H}'] += c
-                for q in re.findall(r'[?&]([A-Za-z_]{1,20})=', d['clientRequestQuery'] or ''):
+                for q in re.findall(r'[?&]([A-Za-z_]{1,20})=', d.get('clientRequestQuery') or ''):
                     g['q'][q] += c
                 tot[(n, h)][0] += c
                 tot[(n, h)][1].add(d['clientIP'])
