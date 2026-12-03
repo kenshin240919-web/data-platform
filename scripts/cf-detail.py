@@ -1,0 +1,86 @@
+"""특정 통신사(ASN) 요청을 사이트·UA·경로 묶음으로 자세히 — Cloudflare 기록 읽기만(12/3 봇 차단 2차).
+
+환경변수: ASNS=4766,9318  HOSTS=trip(비우면 전체)  HOURS=24. IP는 ASN·IP 수 세는 데만 쓰고 남기지 않음. 검색어·좌표가 든 쿼리는 이름만.
+결과 reports/cf/상세-날짜-ASN.md
+"""
+import importlib.util, os, re, time
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+os.environ.setdefault('DAYS', '2')
+sp = importlib.util.spec_from_file_location('b', Path(__file__).with_name('cf-bots.py'))
+b = importlib.util.module_from_spec(sp)
+sp.loader.exec_module(b)
+ASNS = {int(x) for x in os.environ['ASNS'].split(',')}
+HOURS = int(os.environ.get('HOURS') or 24)
+KST = timezone(timedelta(hours=9))
+Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneTag:$z}){
+ x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:$h,requestSource:"eyeball"},orderBy:[count_DESC]){
+  count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName clientRequestPath clientRequestQuery clientRequestHTTPMethodName clientRefererHost securityAction securitySource}}}}}"""
+
+
+def short(p):
+    p = re.sub(r'/(place|food|stay|shop|course|festival|academy|hospital|pharmacy|store|center|parking|animal|market|photo)/[^/]+', r'/\1/*', p)
+    p = re.sub(r'^/_next/.*', '/_next/*', p)
+    p = re.sub(r'/\d{2,}', '/#', p)
+    return p[:50]
+
+
+def main():
+    zone = b.call(f'{b.API}/zones?name=guidejung.com')['result'][0]['id']
+    v = b.asn_table()
+    rt = b.ris_table(v)
+    end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    G = defaultdict(lambda: {'n': 0, 'ips': set(), 'path': Counter(), 'st': Counter(), 'ct': Counter(), 'm': Counter(), 'ref': Counter(), 'sec': Counter(), 'hr': Counter(), 'q': Counter()})
+    tot = defaultdict(lambda: [0, set()])
+    errs, capped = [], 0
+    for h in b.HOSTS:
+        step = 2 if h in b.BIG else 6
+        for k in range(0, HOURS, step):
+            e = end - timedelta(hours=k)
+            a = max(e - timedelta(hours=step), end - timedelta(hours=HOURS))
+            r = b.call(f'{b.API}/graphql', {'query': Q, 'variables': {'z': zone, 'a': a.isoformat().replace('+00:00', 'Z'), 'b': e.isoformat().replace('+00:00', 'Z'), 'h': h}})
+            if r.get('errors'):
+                errs.append(f'{h}: {r["errors"][0].get("message", "")[:150]}')
+                break
+            rows = r['data']['viewer']['zones'][0]['x']
+            capped += len(rows) >= 10000
+            for x in rows:
+                d, c = x['dimensions'], x['count']
+                n, _ = b.asn(v, d['clientIP'])
+                n = n or b.ris(rt, d['clientIP'])[0]
+                if n not in ASNS:
+                    continue
+                g = G[(n, h.split('.')[0] if h != 'guidejung.com' else '@', d['userAgent'] or '(빈 값)')]
+                g['n'] += c
+                g['ips'].add(d['clientIP'])
+                g['path'][short(d['clientRequestPath'])] += c
+                g['st'][d['edgeResponseStatus']] += c
+                g['ct'][d['edgeResponseContentTypeName']] += c
+                g['m'][d['clientRequestHTTPMethodName']] += c
+                g['ref'][d['clientRefererHost'] or '없음'] += c
+                g['sec'][f"{d['securitySource']}/{d['securityAction']}"] += c
+                g['hr'][f'{a.astimezone(KST):%H}'] += c
+                for q in re.findall(r'[?&]([A-Za-z_]{1,20})=', d['clientRequestQuery'] or ''):
+                    g['q'][q] += c
+                tot[(n, h)][0] += c
+                tot[(n, h)][1].add(d['clientIP'])
+            time.sleep(0.9)
+    names = rt[1]
+    top = lambda c, k=5: ' '.join(f'{x} {y:,}' for x, y in c.most_common(k)).replace('|', ' ')  # noqa: E731
+    L = [f'# 통신사 상세 — 최근 {HOURS}시간(~{end.astimezone(KST):%m-%d %H}시 KST)', '', f'대상 {sorted(ASNS)} · 사이트 {os.environ.get("HOSTS") or "전체"} · 한도 닿음 {capped} · 오류 {errs[:5]}', '']
+    for n in sorted(ASNS):
+        L += [f'## AS{n} {names.get(n, "")}', '', '사이트별: ' + ', '.join(f'{h} {c:,}요청·{len(i)} IP' for (m, h), (c, i) in sorted(tot.items(), key=lambda t: -t[1][0]) if m == n)[:900], '']
+        for (m, h, ua), g in [t for t in sorted(G.items(), key=lambda t: -t[1]['n']) if t[0][0] == n][:25]:
+            L += [f"- **{g['n']:,}** {h} · IP {len(g['ips'])} · `{ua[:170]}`",
+                  f"  - 경로 {top(g['path'], 7)}",
+                  f"  - 상태 {top(g['st'])} · 종류 {top(g['ct'])} · 방식 {top(g['m'])} · 리퍼러 {top(g['ref'], 3)} · 보안 {top(g['sec'], 4)}",
+                  f"  - 시각(KST, 묶음 시작) {' '.join(f'{k}시:{c:,}' for k, c in sorted(g['hr'].items()))}" + (f" · 쿼리 이름 {top(g['q'], 8)}" if g['q'] else '')]
+        L.append('')
+    (b.OUT / f"상세-{end.astimezone(KST):%Y-%m-%d}-{'_'.join(map(str, sorted(ASNS)))}.md").write_text('\n'.join(L), encoding='utf-8')
+    print('OK', len(G), errs[:3])
+
+
+if __name__ == '__main__':
+    main()
