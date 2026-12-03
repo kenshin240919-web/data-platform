@@ -1,7 +1,7 @@
 """guidejung.com 영역 봇 차단 규칙 — 상태 보기·켜기·끄기(되돌리기). 12/2 애드센스 무효 트래픽 제한 대응.
 
 ACTION: status(읽기만) | on | off. 토큰에 'Zone WAF 편집'이 있어야 on/off 가능. 이름이 'gj-'로 시작하는 우리 규칙만 만들고 지운다(다른 규칙은 그대로).
-무료 요금제: 사용자 지정 규칙 5개 중 4개, 속도 제한 1개. 근거 ASN은 reports/cf/bots-2026-12-02.md.
+무료 요금제: 사용자 지정 규칙 5개 중 gj 4개(D를 켜면 5개 = 한도), 속도 제한 1개. 자리가 모자라면 B·D(둘 다 사람 확인)를 한 줄로 합칠 수 있음. 근거 ASN은 reports/cf/bots-2026-12-02.md.
 """
 import json, os, sys, urllib.error, urllib.request
 
@@ -12,7 +12,7 @@ PATH = 'http.request.uri.path'
 # 규칙 A(차단): 11/15~12/2 기록에서 봇으로 확인 — 사람 방문 흔적 없음
 A = {132203: '텐센트 클라우드(여행 봇)', 45090: '텐센트 클라우드', 45102: '알리바바 클라우드', 37963: '알리바바 클라우드',
      62874: 'Web2Objects', 55286: 'B2 Net', 18779: 'EGIHosting', 57043: 'Hostkey', 40676: 'Psychz', 48090: 'DMZHOST',
-     208137: 'FPS12 Feo Prest', 212384: 'Simoresta'}
+     208137: 'FPS12 Feo Prest', 212384: 'Simoresta', 45370: 'BROADBANDIDC(한국 IDC, 옛 크롬 111로 guidejung.com 긁기 — 12/3, 우리가 쓰는 서비스 없음 확인)'}
 # 규칙 B(사람 확인): 서버 임대 업체. VPN 쓰는 사람이 섞일 수 있어 막지 않고 확인만.
 # 한국 통신사·국내 IDC·카카오·네이버·구글(15169)·Cloudflare(13335, WARP·아이클라우드 비공개 릴레이)는 넣지 않는다.
 B = [16509, 14618, 396982, 8075, 24940, 213230, 16276, 14061, 20473, 63949, 31898, 212238, 60068, 203020, 207990, 218785, 197170, 9009,
@@ -25,6 +25,9 @@ OPEN = (f'{PATH} in {{"/ads.txt" "/app-ads.txt" "/robots.txt" "/llms.txt" "/llms
 KR = [7625, 38099, 23576]
 # 확인된 로봇 목록에 없는 AI 검색·우리 수집기 이름(B·C에서만 뺌, A 대역의 사칭은 그대로 차단)
 NAMES = ['perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azureai-searchbot', 'guidejung']
+
+# 규칙 D(한국 밖 HTML 사람 확인, 12/3): 켜기 전 사용자 승인. 구글(15169)은 애드센스 심사 직원(mokka.corp.google.com)·플레이 점검이 와서 뺀다.
+ENABLE_D = False
 
 
 def asns(xs):
@@ -40,7 +43,9 @@ RULES = [
      'expression': ' or '.join(f'lower(http.user_agent) contains "{n}"' for n in NAMES)},
     {'ref': 'gj_b', 'description': 'gj-B 서버 임대 업체 사람 확인', 'action': 'managed_challenge',
      'expression': f'{asns(B)} and not starts_with({PATH}, "/api/") and not starts_with({PATH}, "/admin/")'},
-]
+] + ([{'ref': 'gj_d', 'description': 'gj-D 한국 밖 HTML 사람 확인', 'action': 'managed_challenge',
+        'expression': f'ip.src.country ne "KR" and ip.src.asnum ne 15169 and not {PATH} contains "." and not starts_with({PATH}, "/api/") '
+                      f'and not starts_with({PATH}, "/admin/") and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/cdn-cgi/")'}] if ENABLE_D else [])
 RATE = {'ref': 'gj_c', 'description': 'gj-C 10초에 20쪽 넘게 여는 IP 제한', 'action': 'block',
         'expression': f'(not cf.client.bot and not {PATH} contains "." and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/api/"))',
         'ratelimit': {'characteristics': ['cf.colo.id', 'ip.src'], 'period': 10, 'requests_per_period': 20, 'mitigation_timeout': 10}}

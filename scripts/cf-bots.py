@@ -2,7 +2,7 @@
 
 사이트별로 '확인된 로봇이 아닌' 바깥 요청을 IP·UA로 받아 공개 IP→ASN 목록(iptoasn.com)으로 묶는다.
 공개 저장소라 방문자 IP는 남기지 않고 ASN 합계만 reports/cf/bots-날짜.md 에 쓴다.
-환경변수: DAYS(최대 30), HOSTS(비우면 전체).
+환경변수: DAYS(최대 30), HOURS, HOSTS(비우면 전체), DAY=YYYY-MM-DD 또는 yesterday(한국 날짜 하루치 — 매일 자동).
 """
 import bisect, gzip, json, os, re, time, urllib.error, urllib.request
 from collections import Counter, defaultdict
@@ -18,6 +18,9 @@ ALL = 'trip,weather,traffic,charge,academy,school,pharmacy,hospital,oil,parking,
 HOSTS = [('guidejung.com' if h == '@' else f'{h}.guidejung.com') for h in (os.environ.get('HOSTS') or ALL).split(',')]
 BIG = {'trip.guidejung.com'}
 OUT = Path(__file__).resolve().parents[1] / 'reports/cf'
+ASSET = ('js', 'css', 'woff2', 'png', 'svg', 'webp', 'ico')
+# 요약 세 줄에서 빼는 것: 통과시키는 AI 검색·우리 수집기 이름(cf-waf.py NAMES와 같게)
+GOOD = ('perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azureai-searchbot', 'guidejung')
 OLD = re.compile(r'Windows NT 10\.0; Win64; x64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/(\d+)\.[\d.]+ Safari/537\.\d+$')
 
 
@@ -92,11 +95,17 @@ def main():
     v = asn_table()
     rt = ris_table(v)
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    day = os.environ.get('DAY') or ''
+    if day:
+        kst = timezone(timedelta(hours=9))
+        day = f'{datetime.now(kst) - timedelta(days=1):%Y-%m-%d}' if day == 'yesterday' else day
+        end = (datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=kst) + timedelta(days=1)).astimezone(timezone.utc)
     iso = lambda t: t.isoformat().replace('+00:00', 'Z')  # noqa: E731
     A = defaultdict(lambda: {'req': 0, 'html': 0, 'asset': 0, 'blk': 0, 'old': 0, 'ips': set(), 'ua': Counter(), 'cc': Counter(),
                              'host': Counter(), 'day': Counter(), 'name': ''})
     hosts = defaultdict(lambda: defaultdict(lambda: [0, 0, set()]))
     capped, errs, total = [], [], Counter()
+    ab = Counter()  # 한국 밖 요약
     uas = defaultdict(lambda: [0, set(), set(), Counter(), Counter()])
     for dd in range(DAYS):
         for h in HOSTS:
@@ -127,6 +136,11 @@ def main():
                     e['day'][f'{a:%m-%d}'] += c
                     ua = d['userAgent'] or '(빈 값)'
                     e['ua'][ua] += c
+                    ext = d['clientCountryName'] != 'KR' and not any(k in ua.lower() for k in GOOD) and n != 15169
+                    if ext:
+                        ab['html'] += c if d['edgeResponseStatus'] == 200 and d['edgeResponseContentTypeName'] == 'html' else 0
+                        ab['asset'] += c if d['edgeResponseStatus'] == 200 and d['edgeResponseContentTypeName'] in ASSET else 0
+                        ab['blk'] += c if d['edgeResponseStatus'] in (403, 429, 503) else 0
                     if d['clientCountryName'] != 'KR' and d['edgeResponseStatus'] == 200 and d['edgeResponseContentTypeName'] == 'html':
                         u = uas[ua]
                         u[0] += c
@@ -141,7 +155,7 @@ def main():
                     html = t == 'html' and d['edgeResponseStatus'] == 200
                     if html:
                         e['html'] += c
-                    elif t in ('js', 'css', 'woff2', 'png', 'svg', 'webp', 'ico'):
+                    elif t in ASSET:
                         e['asset'] += c
                     if d['edgeResponseStatus'] in (403, 429, 503):
                         e['blk'] += c
@@ -151,7 +165,9 @@ def main():
                     q[2].add(d['clientIP'])
                     total[h] += c
                 time.sleep(0.9)
-    L = [f'# 봇 대역 찾기 — 확인된 로봇 제외 바깥 요청, 최근 {HOURS}시간(~{end:%Y-%m-%d %H}시 UTC)', '',
+    L = [f'# 봇 대역 찾기 — 확인된 로봇 제외 바깥 요청, ' + (f'{day} 하루(한국 날짜)' if day else f'최근 {HOURS}시간(~{end:%Y-%m-%d %H}시 UTC)'), '',
+         f'- **한국 밖 HTML 200 쪽수: {ab["html"]:,}**', f'- **화면 파일을 받은 한국 밖 요청 수: {ab["asset"]:,}**', f'- **막힌 건수(한국 밖 403·429·503): {ab["blk"]:,}**', '',
+         '세 줄은 확인된 로봇·AI 검색 로봇·우리 수집기·구글(AS15169) 제외, 사람 확인을 통과한 방문은 들어감.', '',
          'ASN은 공개 목록(iptoasn.com)으로 맞춤. 방문자 IP는 저장하지 않음. 표본 집계라 수는 어림.', '',
          '## 전체 ASN 상위 70', '',
          '| ASN | 이름 | 나라 | 요청 | HTML 200 | 화면 파일 | 막힘(403 등) | 옛 크롬 | IP 수 | UA 종류 | 많이 온 사이트 |',
@@ -178,7 +194,7 @@ def main():
         L += [f'  - {c:,} `{u[:150]}`' for u, c in e['ua'].most_common(3)]
     L += ['', f'한도(1만 묶음)에 닿은 조회: {len(capped)} {capped[:10]}', f'오류: {errs[:10]}', '']
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f'bots-{end.date()}.md').write_text('\n'.join(L), encoding='utf-8')
+    (OUT / f'bots-{day or f"{end.date()}-최근{HOURS}시간"}.md').write_text('\n'.join(L), encoding='utf-8')
     print(f'ASN {len(A)}개, 요청 {sum(total.values()):,}, 한도 {len(capped)}, 오류 {errs[:3]}')
 
 

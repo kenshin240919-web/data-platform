@@ -1,6 +1,8 @@
 name: CF bots by ASN
-# 확인된 로봇이 아닌 요청을 ASN별로 → reports/cf/bots-YYYY-MM-DD.md — 수동(12/2 애드센스 무효 트래픽 제한 대응)
+# 확인된 로봇이 아닌 요청을 ASN별로 → reports/cf/bots-YYYY-MM-DD.md — 매일 06:53 KST 어제 하루치 + 수동(12/2 애드센스 무효 트래픽 제한 대응)
 on:
+  schedule:
+    - cron: '53 21 * * *'  # 매일 06:53 KST — 어제(한국 날짜) 하루치
   workflow_dispatch:
     inputs:
       days:
@@ -8,6 +10,9 @@ on:
         default: '8'
       hours:
         description: 마지막 몇 시간만(비우면 days 전체)
+        default: ''
+      day:
+        description: 'YYYY-MM-DD 하루치(한국 날짜, 비우면 days·hours)'
         default: ''
       hosts:
         description: 하위 도메인(쉼표, 비우면 전체)
@@ -23,6 +28,7 @@ jobs:
       - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DAYS: ${{ inputs.days }}
+          DAY: ${{ github.event_name == 'schedule' && 'yesterday' || inputs.day }}
           HOURS: ${{ inputs.hours }}
           HOSTS: ${{ inputs.hosts }}
         run: python3 scripts/cf-bots.py
