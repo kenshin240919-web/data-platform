@@ -1,6 +1,6 @@
 import {SITE as SITE_} from '../../lib/regions';
 import {JsonLd,breadcrumbLd} from '@guidejung/ui/seo';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {label,sidos,SITE} from '../../lib/regions';
 

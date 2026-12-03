@@ -1,6 +1,6 @@
 'use client';
 // 화면 아래에 떠 있는 비교함 띠: 담은 학원이 있을 때만.
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {usePathname} from 'next/navigation';
 import {useCompare} from './useCompare';
 export function CompareBar(){

@@ -1,5 +1,5 @@
 // 박스오피스 표(정적, KOBIS 결과만 — 상영 시간표·극장 정보와 섞지 않음). 출처 줄을 늘 함께 그림.
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {n} from '../../lib/fmt';
 import {dot,filmPath,films,KOBIS_SRC,type Row} from '../../lib/kobis';
 

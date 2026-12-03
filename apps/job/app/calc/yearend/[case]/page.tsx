@@ -2,7 +2,7 @@
 // 숫자는 lib/yearendPages.ts → lib/yearend.ts에서만 계산. 정적 HTML에 실제 숫자 + FAQPage·Breadcrumb JSON-LD.
 import type {Metadata} from 'next';
 import type {ReactNode} from 'react';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {notFound} from 'next/navigation';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Ad} from '../../../_components/Ad';

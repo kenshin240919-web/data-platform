@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {StationList} from '../_components/StationList';
 import {cheapest,diesel,nation,SITE,sidos,slim,updated,won} from '../../lib/data';

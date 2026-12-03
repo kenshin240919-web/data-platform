@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {dirLabel,roadName,type Route} from '../../lib/format';
 import {useState} from 'react';
 import {useMyPosition} from '@guidejung/ui/geo';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Contact,NetworkBar,TRIP_URL,WEATHER_URL} from '@guidejung/ui/network';
 import {CompareBar} from './CompareBar';
 export function Shell({children}:{children:React.ReactNode}){

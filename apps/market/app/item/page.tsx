@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {CAT_ORDER,CATS,n,nation,SITE} from '../../lib/data';
 export const metadata:Metadata={title:'품목별 온누리상품권 사용처 — 음식점·카페·정육·미용실…',description:'온누리상품권 되는 음식점·카페·정육점·수산·과일·반찬·미용실·약국·학원 등 품목별 가맹점 수와 많은 지역·시장.',alternates:{canonical:'/item'}};

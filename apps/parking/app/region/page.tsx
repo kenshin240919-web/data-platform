@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 주차장 · 시군구 공영·무료·24시간 주차장',description:`전국 ${regions.length}개 시군구 주차장 ${n(status.count)}곳. 지역을 골라 공영·무료·24시간 주차장과 예상 요금을 보세요.`,alternates:{canonical:'/region'}};

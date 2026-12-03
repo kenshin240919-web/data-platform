@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {baseLabel,CATS,n,nation,pct,SITE,status} from '../../lib/data';
 export const metadata:Metadata={title:'온누리상품권 사용처 확인 방법 — 지류·디지털 차이, 가맹점 찾기',description:`온누리상품권 사용처(가맹점) 확인 방법: 지류형과 디지털형 가맹점 차이, 내 주변 가맹점 찾기, 결제 전 확인할 것. 전국 가맹점 ${n(nation.n)}곳 기준.`,alternates:{canonical:'/guide'}};

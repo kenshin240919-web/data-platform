@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {TRIP} from '../../lib/regions';
 import {WarningBar} from './Warnings';
 import {Contact,NetworkBar,CHARGE_URL,TRAFFIC_URL} from '@guidejung/ui/network';

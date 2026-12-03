@@ -1,5 +1,5 @@
 import {SITE as SITE_} from '../../lib/format';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {AdSlot} from '@guidejung/ui/ads';
 import {Connect,GENERIC} from '@guidejung/ui/network';

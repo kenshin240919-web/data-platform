@@ -12,7 +12,6 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "paths": {
-      "next/link": ["./shims/link.tsx"],
       "next/navigation": ["./shims/navigation.ts"]
     }
   },

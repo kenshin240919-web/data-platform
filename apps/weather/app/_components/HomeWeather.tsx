@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {useEffect,useState} from 'react';
 import {broadArea,LocateCard,PosNote,nearest,useMyPosition,here} from '@guidejung/ui/geo';
 import type {Region} from '../../lib/types';

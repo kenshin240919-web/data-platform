@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {useEffect,useState} from 'react';
 
 type Item={code:string;label:string};

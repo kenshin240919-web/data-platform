@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {fmtTime,useIncidents} from './live';
 
 const isAccident=(t:string)=>/사고|고장|낙하물|장애물|화재/.test(t);

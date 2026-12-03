@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {fieldCount,FIELD_ORDER,FIELDS,items,n,SITE} from '../../lib/data';
 export const metadata:Metadata={title:'분야별 지원금·혜택',description:'임신·출산, 보육·교육, 생활안정, 주거, 일자리·창업, 의료, 돌봄, 문화, 농어업 분야별 정부·지자체 혜택.',alternates:{canonical:'/topic'}};

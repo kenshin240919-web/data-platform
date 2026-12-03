@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {GS_PAGES} from '../../lib/gs';
 /** 다른 GS25 매장 서비스 페이지로 가는 카드(현재 페이지는 뺌). */
 export function GsLinks({here}:{here:string}){

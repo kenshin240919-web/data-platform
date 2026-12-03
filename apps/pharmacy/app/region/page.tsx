@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 약국 · 시군구 심야·일요일·공휴일 약국',description:`전국 ${regions.length}개 시군구 약국 ${n(status.count)}곳. 지역을 골라 지금 문 연 약국과 심야·일요일·공휴일 약국을 보세요.`,alternates:{canonical:'/region'}};

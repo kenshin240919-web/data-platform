@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 찜질방·사우나·목욕탕',description:`전국 ${regions.length}개 시군구의 찜질방·사우나·목욕탕, 1인 목욕·세신샵, 안마원, 피부관리실 ${n(status.count)}곳. 지역을 골라 가까운 곳을 찾으세요.`,alternates:{canonical:'/region'}};

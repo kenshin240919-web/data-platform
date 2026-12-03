@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {CASE_ORDER,CASES} from '../../lib/yearendPages';
 // 연말정산 입구 칩(11/30 요청서): 11/15~2/28만(빌드 날 기준 — 매일 다시 빌드). GA jb_yearend_chip(칸 이름 data-box).
 const md=new Date(Date.now()+9*3600e3).toISOString().slice(5,10);

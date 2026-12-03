@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Contact,NetworkBar,SITES,type Site} from '@guidejung/ui/network';
 const ALL=(Object.keys(SITES) as Site[]).filter(k=>k!=='near'&&!SITES[k].hidden);
 export function Shell({children}:{children:React.ReactNode}){

@@ -1,5 +1,5 @@
 import {SITE as SITE_} from '../../lib/format';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {Connect,genericFor} from '@guidejung/ui/network';
 import {SITE,roadName,rests,routes} from '../../lib/data';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {HOSPITAL,PHARMACY} from '../../lib/fmt';
 // 판단을 돕는 안내: 약사법 원문(제44조의2·제44조의3, 2026-11-08 국가법령정보센터 확인)으로 확인한 사실만. 복용 안내·약 추천은 하지 않음.
 export function MedicineGuide(){

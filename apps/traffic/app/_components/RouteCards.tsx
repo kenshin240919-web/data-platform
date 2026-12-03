@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {roadName,type Route} from '../../lib/format';
 import {useTraffic} from './live';
 

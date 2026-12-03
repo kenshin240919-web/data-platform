@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {KIND_ORDER,KINDS,n,type Kind} from '../../lib/fmt';
 // 판단을 돕는 안내(설계안 4장: 공공데이터·법령으로 확인한 사실만, 진단·치료 효과 단정 없음).
 export function KindCards({counts,h24,base=''}:{counts:Record<Kind,number>;h24?:number;base?:string}){

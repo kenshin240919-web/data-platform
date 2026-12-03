@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,SITE,sidos} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 온누리상품권 사용처 — 시도·시군구',description:'시도·시군구별 온누리상품권 가맹점 수와 전통시장·상점가 목록. 우리 동네 온누리상품권 쓰는 곳을 찾아보세요.',alternates:{canonical:'/region'}};

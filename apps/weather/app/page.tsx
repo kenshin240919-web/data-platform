@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {HomeWeather} from './_components/HomeWeather';
 import {Connect,genericFor} from '@guidejung/ui/network';

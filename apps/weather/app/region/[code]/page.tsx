@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {notFound} from 'next/navigation';
 import type {Metadata} from 'next';
 import {WeatherPanel} from '../../_components/WeatherPanel';

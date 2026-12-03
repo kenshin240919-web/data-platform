@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {HomeNearby} from './_components/HomeNearby';
 import {Connect,genericFor} from '@guidejung/ui/network';

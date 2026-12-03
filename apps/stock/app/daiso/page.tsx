@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {GROUPS,ITEMS} from '../../lib/items';
 import {SITE} from '../../lib/fmt';

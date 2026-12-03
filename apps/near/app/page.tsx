@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {AREAS,SITES,type Site} from '@guidejung/ui/network';
 import {AdSlot} from '@guidejung/ui/ads';
 import {Faq,JsonLd} from '@guidejung/ui/seo';

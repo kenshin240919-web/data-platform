@@ -1,6 +1,6 @@
 // 연도별 최저임금 월급·주휴수당(/calc/minimum-wage/2026, /2027 …) — 해마다 같은 주소 모양, 새 고시는 lib/calc.ts MIN_WAGES 한 줄(11/14).
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {notFound} from 'next/navigation';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Ad} from '../../../_components/Ad';

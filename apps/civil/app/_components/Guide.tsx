@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {KIND_ORDER,KINDS,n,type Kind} from '../../lib/fmt';
 export function KindCards({counts}:{counts:Record<Kind,number>}){
   return <section><h2>어디로 가세요?</h2><div className="cv-kinds">{KIND_ORDER.filter(k=>counts[k]).map(k=><Link key={k} href={`/${k}`} className="cv-kindcard">

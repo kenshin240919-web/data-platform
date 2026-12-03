@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 학교 · 시군구 초·중·고등학교',description:`전국 ${regions.length}개 시군구의 초·중·고등학교 ${n(status.count)}곳. 지역을 골라 우리 학교 급식·학사일정을 보세요.`,alternates:{canonical:'/region'}};

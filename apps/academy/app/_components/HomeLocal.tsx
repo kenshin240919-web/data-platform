@@ -2,7 +2,7 @@
 // 메인 3초 답(10/20): 내 위치(정확 또는 접속 위치)가 속한 시군구의 학원 수와 수학·영어·국어 공개 수강료 중앙값.
 // 시군구는 내 위치 2km 안 학원들의 주소상 시군구 중 가장 많은 곳(경계 근처에서 중심점 거리보다 정확, 김포시청 → 검단구로 잡히던 것).
 // 주변에 학원이 없으면 가장 가까운 행정 중심점.
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {useEffect,useState} from 'react';
 import {km,useMyPosition,fixKmNow,here,inPick,nearest} from '@guidejung/ui/geo';
 import {man,n} from '../../lib/fmt';

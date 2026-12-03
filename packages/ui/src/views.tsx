@@ -1,6 +1,6 @@
 // Pure views shared by the Next build and the trip Worker (which renders detail pages from D1).
-// No server-only imports here: the Worker bundles this file with next/link and next/navigation shimmed.
-import Link from 'next/link';
+// No server-only imports here: the Worker bundles this file with next/navigation shimmed.
+import Link from './link';
 import type {Place,Service,Status} from './types';
 import {Cards,formatDate,kindOf,labels} from './cards';
 import {EventNote} from './listing';

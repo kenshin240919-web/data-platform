@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {AREAS} from '@guidejung/ui/network';
 import {AlertSetup} from '../_components/AlertSetup';
 

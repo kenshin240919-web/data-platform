@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 동물병원·동물약국',description:`전국 ${regions.length}개 시군구의 동물병원·24시 동물병원·동물약국·펫호텔·애견 카페·펫택시 ${n(status.count)}곳. 지역을 골라 가까운 곳을 찾으세요.`,alternates:{canonical:'/region'}};

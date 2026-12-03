@@ -1,6 +1,6 @@
 // 연말정산 서류·일정(11/27 요청서 — 트렌드 '연말정산 서류' 1월 둘째 주 정점). 공식 발표 전 날짜는 '작년 기준'으로만, 법으로 정한 날짜는 법 조문으로.
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Ad} from '../../../_components/Ad';
 import {SITE} from '../../../../lib/fmt';

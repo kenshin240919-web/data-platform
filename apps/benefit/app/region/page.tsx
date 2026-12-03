@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {allFor,localItems,n,regions,SITE,sidoItems,sidoList} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 지원금·혜택 — 전국 시군구',description:'전국 시군구별로 받을 수 있는 지원금과 혜택 수를 모았어요. 시군구를 누르면 그 동네·시도·국가가 주는 혜택을 한 번에 볼 수 있어요.',alternates:{canonical:'/region'}};

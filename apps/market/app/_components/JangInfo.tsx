@@ -1,5 +1,5 @@
 // 시장 상세·5일장 상세의 '장날' 칸(서버) — 다음 장날은 브라우저에서(JangNext).
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {JangNext} from './Jang';
 import {eun,jangDaysText,jangLabel,type Fair} from '../../lib/fmt';
 export function JangInfo({f,name}:{f:Fair;name:string}){

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Contact,NetworkBar} from '@guidejung/ui/network';
 import {PHARMACY,HOSPITAL} from '../../lib/fmt';
 export function Shell({children}:{children:React.ReactNode}){

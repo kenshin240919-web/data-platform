@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 학원 · 시군구 학원 수와 수강료',description:`전국 ${regions.length}개 시군구의 학원·교습소 수와 과목별 공개 수강료. 우리 동네를 골라 보세요.`,alternates:{canonical:'/region'}};

@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 상비약 파는 편의점',description:`전국 ${regions.length}개 시군구의 안전상비의약품 판매 편의점·마트 ${n(status.count)}곳. 지역을 골라 가까운 곳과 가장 가까운 약국을 확인하세요.`,alternates:{canonical:'/region'}};

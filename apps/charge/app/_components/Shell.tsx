@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Contact,NetworkBar,TRAFFIC_URL} from '@guidejung/ui/network';
 import {TRIP,WEATHER} from '../../lib/regions';
 export function Shell({children}:{children:React.ReactNode}){

@@ -1,5 +1,5 @@
 import {SITE as SITE_} from '../../lib/regions';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {regions,sidos,SITE} from '../../lib/regions';
 import {fmtDate,snapFetched,snapSum,snapTotal} from '../../lib/snapshot';

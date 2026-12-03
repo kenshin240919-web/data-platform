@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {REPAIR_INFO} from '../../lib/fmt';
 // 판단을 돕는 콘텐츠(설계안 0-1장, 출처 확인한 사실만). 메인·가이드·정비소 상세에서 함께 씀.
 export const CHECKLIST:[string,string][]=[

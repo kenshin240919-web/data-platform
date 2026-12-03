@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {useEffect,useState} from 'react';
 import type {WeatherResponse} from '../../lib/types';
 import {dayLabel,skyEmoji,todayKST,weekendRow,type Spot,type WeekendRow as Row} from '../../lib/format';

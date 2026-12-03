@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from './link';
 import {useEffect,useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import type {Params,Region,Results} from './types';

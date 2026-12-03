@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {docs,docList,menus,n,nation,SITE,updated} from '../../lib/data';
 export const metadata:Metadata={title:'서류별로 찾기 · 무인민원발급기에서 뗄 수 있는 서류',description:`주민등록등본·가족관계증명서·건축물대장 등 서류를 고르면 그 서류를 뗄 수 있는 가까운 무인민원발급기를 보여 드립니다. 전국 발급기 서류 ${n(docList.length)}종.`,alternates:{canonical:'/doc'}};

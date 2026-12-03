@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {useEffect,useMemo,useState} from 'react';
 import {AdSlot} from '@guidejung/ui/ads';
 import {LocateCard,PosNote,km,useMyPosition,here as exactOf} from '@guidejung/ui/geo';

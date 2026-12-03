@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {KIND_ORDER,KINDS,LINKS,n,type Kind} from '../../lib/fmt';
 /** 상황별 입구 5개(첫 화면) — 클릭·체류: 내 상황을 고르면 맞는 기관 목록과 안내로. */
 export const SITUATIONS:{id:string;icon:string;title:string;desc:string;href:string}[]=[

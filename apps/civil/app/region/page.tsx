@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,nation,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 무인민원발급기·주민센터·우체국',description:`전국 ${regions.length}개 시군구의 무인민원발급기 ${n(nation.kinds.kiosk)}대, 주민센터 ${n(nation.kinds.office)}곳, 우체국 ${n(nation.kinds.post)}곳, 여권 발급 기관. 지역을 골라 가까운 곳을 찾으세요.`,alternates:{canonical:'/region'}};

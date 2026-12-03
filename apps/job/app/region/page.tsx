@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,nation,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 관할 고용센터·직업소개소·새일센터',description:`전국 ${regions.length}개 시군구의 관할 고용센터, 직업소개소 ${n(nation.kinds.agency+nation.kinds.free)}곳, 새일센터 ${n(nation.kinds.women)}곳, 노인일자리 기관 ${n(nation.kinds.senior)}곳. 지역을 골라 확인하세요.`,alternates:{canonical:'/region'}};

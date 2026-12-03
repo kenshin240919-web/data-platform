@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated,zoneOf} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 병원 · 시군구 과목별·야간·주말 진료',description:`전국 ${regions.length}개 시군구 병·의원 ${n(status.count)}곳. 지역을 골라 과목별 병원과 야간·일요일·공휴일 진료 병원을 보세요.`,alternates:{canonical:'/region'}};

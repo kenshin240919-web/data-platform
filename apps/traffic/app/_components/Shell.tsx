@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {CHARGE,TRIP,WEATHER} from '../../lib/data';
 import {IncidentBar} from './IncidentBar';
 import {Contact,NetworkBar} from '@guidejung/ui/network';

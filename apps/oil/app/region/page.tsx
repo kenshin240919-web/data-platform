@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {regions,sidos,SITE,updated,won} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 휘발유 최저가 · 시군구 평균 기름값',description:`전국 ${regions.length}개 시군구의 오늘 평균 휘발유 가격과 가장 싼 주유소 20곳. 지역을 골라 최저가 주유소를 보세요.`,alternates:{canonical:'/region'}};

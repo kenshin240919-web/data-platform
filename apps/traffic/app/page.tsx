@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import type {Metadata} from 'next';
 import {AdSlot} from '@guidejung/ui/ads';
 import {HomeLive} from './_components/HomeLive';

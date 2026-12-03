@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated} from '../../lib/data';
 export const metadata:Metadata={title:'지역별 영화관',description:`전국 ${regions.length}개 시군구의 영화관 ${n(status.count)}곳(상영관 ${n(status.screens)}개). 지역을 골라 극장과 오늘 남은 상영을 확인하세요.`,alternates:{canonical:'/region'}};

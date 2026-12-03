@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@guidejung/ui/link';
 import {type Pos,km,useMyPosition,here} from '@guidejung/ui/geo';
 import {roadName} from '../../lib/format';
 import type {RestLite} from './NearMe';
