@@ -50,6 +50,14 @@
     
       <item>https://benefit.guidejung.com</item>
     
+      <item>https://job.guidejung.com</item>
+    
+      <item>https://cvs.guidejung.com</item>
+    
+      <item>https://movie.guidejung.com</item>
+    
+      <item>https://stock.guidejung.com</item>
+    
     </string-array>
   
 
@@ -199,6 +207,38 @@
           \"target\": {
               \"namespace\": \"web\",
               \"site\": \"https://benefit.guidejung.com\"
+          }
+      }]        
+    
+      ,[{
+          \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {
+              \"namespace\": \"web\",
+              \"site\": \"https://job.guidejung.com\"
+          }
+      }]        
+    
+      ,[{
+          \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {
+              \"namespace\": \"web\",
+              \"site\": \"https://cvs.guidejung.com\"
+          }
+      }]        
+    
+      ,[{
+          \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {
+              \"namespace\": \"web\",
+              \"site\": \"https://movie.guidejung.com\"
+          }
+      }]        
+    
+      ,[{
+          \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {
+              \"namespace\": \"web\",
+              \"site\": \"https://stock.guidejung.com\"
           }
       }]        
     

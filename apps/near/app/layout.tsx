@@ -6,6 +6,7 @@ import '@guidejung/ui/styles';
 import './near.css';
 import '@guidejung/ui/dark';
 import './near.dark.css';
+import './near.contrast.css';
 import { Shell } from './_components/Shell';
 import { JsonLd, siteLd } from '@guidejung/ui/seo';
 import { SITES } from '@guidejung/ui/network';

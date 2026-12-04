@@ -1,0 +1,2 @@
+/* 어두운 화면 파란 글자: 자동 생성(near.dark.css)이 변수 색은 못 바꿔서 여기서 밝게(대비 4.5 이상). layout에서 near.dark.css 뒤에 불러온다. */
+@media (prefers-color-scheme:dark){:root{--nr:#7ca6f3}.nr-board .gj-locate-slim>button,.nr-board .gj-locate-pick{color:#7ca6f3}.nr-acts a:hover{color:#0f131a}}
