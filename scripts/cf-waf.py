@@ -13,10 +13,11 @@ PATH = 'http.request.uri.path'
 A = {132203: '텐센트 클라우드(여행 봇)', 45090: '텐센트 클라우드', 45102: '알리바바 클라우드', 37963: '알리바바 클라우드',
      62874: 'Web2Objects', 55286: 'B2 Net', 18779: 'EGIHosting', 57043: 'Hostkey', 40676: 'Psychz', 48090: 'DMZHOST',
      208137: 'FPS12 Feo Prest', 212384: 'Simoresta', 45370: 'BROADBANDIDC(한국 IDC, 옛 크롬 111로 guidejung.com 긁기 — 12/3, 우리가 쓰는 서비스 없음 확인)',
-     213541: 'WS Telecom(Windows 크롬 157·158로 사람 확인을 통과해 guidejung.com·auto 긁기 — 12/4)'}
+     213541: 'WS Telecom(Windows 크롬 157·158로 사람 확인을 통과해 guidejung.com·auto 긁기 — 12/4)',
+     207990: 'HostRoyale(사람 확인을 통과해 auto·guidejung.com 화면 파일까지 — 12/5, gj-B에서 옮김)', 203020: 'HostRoyale(12/5, gj-B에서 옮김)'}
 # 규칙 B(사람 확인): 서버 임대 업체. VPN 쓰는 사람이 섞일 수 있어 막지 않고 확인만.
 # 한국 통신사·국내 IDC·카카오·네이버·구글(15169)·Cloudflare(13335, WARP·아이클라우드 비공개 릴레이)는 넣지 않는다.
-B = [16509, 14618, 396982, 8075, 24940, 213230, 16276, 14061, 20473, 63949, 31898, 212238, 60068, 203020, 207990, 218785, 197170, 9009,
+B = [16509, 14618, 396982, 8075, 24940, 213230, 16276, 14061, 20473, 63949, 31898, 212238, 60068, 218785, 197170, 9009,
      30058, 46635, 396356, 29802, 50300, 59642, 197769, 398324, 9930, 3257, 51167, 12876, 60781, 28753, 30633, 7203, 36352, 8100, 53667,
      26496, 135377, 136907, 55990, 202425, 49505, 211252, 54290, 62240, 21859, 35916]
 # 누구에게나 열어 둘 것
@@ -50,7 +51,14 @@ RULES = [
 RATE = {'ref': 'gj_c', 'description': 'gj-C 10초에 100쪽 넘게 여는 IP 제한', 'action': 'block',
         'expression': f'(not cf.client.bot and not {PATH} contains "." and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/api/"))',
         'ratelimit': {'characteristics': ['cf.colo.id', 'ip.src'], 'period': 10, 'requests_per_period': 100, 'mitigation_timeout': 10}}
-PHASES = {'http_request_firewall_custom': RULES, 'http_ratelimit': [RATE]}
+# 응답 규칙 gj-cc(12/5): HTML 응답에 방문자 나라 쿠키 gj_cc를 넣음 → 광고 로더가 KR·XX(모름)가 아니면 광고를 부르지 않음
+# (packages/ui/src/adsense-script.tsx·cal·life·move/ads-guard.js). 사람 확인을 통과한 해외 봇은 규칙으로 못 막아 광고 쪽에서 끊음.
+# 확인된 로봇·구글(15169)에는 쿠키를 넣지 않음(= 전과 같음). 사용자 지정 규칙 5개 한도와 무관한 별도 단계.
+COOKIE = {'ref': 'gj_cc', 'description': 'gj-cc 방문자 나라 쿠키(한국 밖 광고 끄기)', 'action': 'rewrite',
+          'expression': f'not cf.client.bot and ip.src.asnum ne 15169 and (not {PATH} contains "." or ends_with({PATH}, ".html"))',
+          'action_parameters': {'headers': {'set-cookie': {'operation': 'add',
+              'expression': 'concat("gj_cc=", ip.src.country, "; Path=/; Secure; SameSite=Lax")'}}}}
+PHASES = {'http_request_firewall_custom': RULES, 'http_ratelimit': [RATE], 'http_response_headers_transform': [COOKIE]}
 
 
 def call(path, method='GET', body=None):
@@ -65,7 +73,7 @@ def call(path, method='GET', body=None):
 
 def main():
     assert ACTION in ('status', 'on', 'off')
-    for r in RULES + [RATE]:
+    for r in RULES + [RATE, COOKIE]:
         assert len(r['expression']) <= 4096 and r['description'].startswith('gj-')
     z = call('/zones?name=guidejung.com')['result'][0]['id']
     fail = False
