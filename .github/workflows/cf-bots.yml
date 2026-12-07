@@ -2,7 +2,11 @@ name: CF bots by ASN
 # 확인된 로봇이 아닌 요청을 ASN별로 → reports/cf/bots-YYYY-MM-DD.md — 매일 06:53 KST 어제 하루치 + 수동(12/2 애드센스 무효 트래픽 제한 대응)
 on:
   schedule:
-    - cron: '53 21 * * *'  # 매일 06:53 KST — 어제(한국 날짜) 하루치
+    # GitHub 예약이 5~13시간 늦게 도는 날이 있어(12/4·12/5·12/6) 하루 네 번 — 어제 보고서가 이미 있으면 건너뜀
+    - cron: '7 16 * * *'   # 01:07 KST
+    - cron: '7 19 * * *'   # 04:07 KST
+    - cron: '53 21 * * *'  # 06:53 KST
+    - cron: '23 1 * * *'   # 10:23 KST
   workflow_dispatch:
     inputs:
       days:
@@ -28,7 +32,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - env:
+      - id: skip
+        if: github.event_name == 'schedule'
+        run: |
+          f="reports/cf/bots-$(TZ=Asia/Seoul date -d yesterday +%F).md"
+          if [ -f "$f" ]; then echo "이미 있음: $f"; echo done=1 >> "$GITHUB_OUTPUT"; fi
+      - if: steps.skip.outputs.done != '1'
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DAYS: ${{ inputs.days }}
           DAY: ${{ github.event_name == 'schedule' && 'yesterday' || inputs.day }}
@@ -36,6 +46,7 @@ jobs:
           HOURS: ${{ inputs.hours }}
           HOSTS: ${{ inputs.hosts }}
         run: python3 scripts/cf-bots.py
-      - run: |
+      - if: steps.skip.outputs.done != '1'
+        run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add reports/cf && (git diff --cached --quiet || (git commit -qm "봇 대역(ASN) 보고서" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done))

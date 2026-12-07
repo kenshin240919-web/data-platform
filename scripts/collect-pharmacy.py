@@ -21,6 +21,8 @@ KST, log, http_json = A.KST, A.log, A.http_json
 OUT = ROOT / 'apps/pharmacy/data/pharmacies.json'
 HOSPITAL = ROOT / 'apps/hospital/data/summary.json'  # 응급실 위치(collect-hospital.py)
 PARKING = ROOT / 'apps/parking/data/parkings.json'
+# 약국이 메일로 알려 온 영업 시간: 원본 공공데이터 위에 덮어씀(빈 목록이면 그 요일 지움). 원본이 같아지면 지워도 됨.
+HOURS_FIX = json.loads((ROOT / 'apps/pharmacy/data/hours-fix.json').read_text(encoding='utf-8'))
 API = 'https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire'
 ROWS = 5000
 # 주소 첫 낱말 → 교육청 코드(collect-academy.region_code가 시도를 교육청 코드로 받음).
@@ -78,6 +80,9 @@ def build(rows, regions):
             s, c = hhmm(r.get(f'dutyTime{d}s')), hhmm(r.get(f'dutyTime{d}c'))
             if s and c and s != c:
                 hours[str(d)] = [s, c]
+        for d, v in HOURS_FIX.get(pid, {}).get('hours', {}).items():
+            if v: hours[d] = v
+            else: hours.pop(d, None)
         p = {'id': pid, 'name': name, 'address': addr, 'tel': (str(r.get('dutyTel1') or '').strip() or None), 'lat': lat, 'lon': lon, 'hours': hours,
              'zip': (f"{str(r.get('postCdn1') or '').strip()}{str(r.get('postCdn2') or '').strip()}".strip() or None)}
         office, t = office_of(addr), (addr or '').split(' ')

@@ -4,7 +4,7 @@
 import {useEffect,useState} from 'react';
 import {useMyPosition,here} from '@guidejung/ui/geo';
 import type {Area} from '@guidejung/ui/network';
-import {externalUrl,inapp,isIos} from '../../../../packages/ui/src/inapp';
+import {externalUrl,inapp,isIos,twa} from '../../../../packages/ui/src/inapp';
 import {nearestArea} from '../../lib/live';
 
 type State='checking'|'unsupported'|'ios-home'|'inapp'|'denied'|'off'|'on'|'busy';
@@ -13,6 +13,8 @@ const TOPICS:[string,string,string][]=[['weather','🌤️ 매일 아침 7시 �
 const ga=(n:string,p:Record<string,unknown>={})=>{try{(window as {gtag?:(...a:unknown[])=>void}).gtag?.('event',n,p);}catch{}};
 const b64=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
 type Saved={w:string;t:string[]};
+// 안드로이드 앱(TWA)에는 주소창이 없어 휴대폰 앱 설정으로 안내한다.
+const APP_SET='휴대폰 설정 → 애플리케이션 → 내근처 → 알림 ‘허용’';
 let waiting=0,asking=false;
 // 누르기 전에 서비스 워커 등록·공개 키를 미리 받아 둠 → 누르는 순간 바로 구독(허용 창)을 띄울 수 있게.
 const prep:{reg?:ServiceWorkerRegistration;key?:string}={};
@@ -23,11 +25,12 @@ const load=():Saved|null=>{try{return JSON.parse(localStorage.getItem(KEY)??'nul
 
 export function AlertSetup({areas}:{areas:Area[]}){
   const {pos}=useMyPosition();
-  const [st,setSt]=useState<State>('checking');const [w,setW]=useState('');const [t,setT]=useState<string[]>(['weather','pharmacy','benefit']);const [msg,setMsg]=useState('');const [help,setHelp]=useState(false);const [diag,setDiag]=useState<Record<string,string>>({});
+  const [st,setSt]=useState<State>('checking');const [w,setW]=useState('');const [t,setT]=useState<string[]>(['weather','pharmacy','benefit']);const [msg,setMsg]=useState('');const [help,setHelp]=useState(false);const [diag,setDiag]=useState<Record<string,string>>({});const [app,setApp]=useState(false);
   const note=(k:string,v:string)=>setDiag(d=>({...d,[k]:v}));
   const sidos=[...new Set(areas.map(a=>a.n.split(' ')[0]))];
   useEffect(()=>{
     const s=load();if(s){setW(s.w);setT(s.t);}
+    setApp(twa());
     if(inapp()){setSt('inapp');return;}
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
       setSt(isIos()&&!(navigator as {standalone?:boolean}).standalone?'ios-home':'unsupported');return;}
@@ -37,7 +40,7 @@ export function AlertSetup({areas}:{areas:Area[]}){
     navigator.serviceWorker.getRegistration('/').then(r=>r?.pushManager.getSubscription()).then(sub=>{
       // 등록은 남아 있는데 허용이 빠진 경우(삼성 인터넷에서 확인): 그대로면 도착한 알림을 브라우저가 버림 → '받는 중'으로 보이지 않게, 맨 위 버튼으로 다시 허용.
       const ok=!!sub&&!!s&&Notification.permission==='granted';setSt(ok?'on':'off');mark(ok);
-      if(sub&&s&&!ok)setMsg('알림 허용이 빠져 있어요. 맨 위 ‘🔔 우리 동네 알림 받기’를 누른 뒤 ‘허용’을 눌러 주세요. (또는 주소창 옆 사이트 아이콘 → 알림 ‘허용’)');
+      if(sub&&s&&!ok)setMsg('알림 허용이 빠져 있어요. 맨 위 ‘🔔 우리 동네 알림 받기’를 누른 뒤 ‘허용’을 눌러 주세요. '+(twa()?`(또는 ${APP_SET})`:'(또는 주소창 옆 사이트 아이콘 → 알림 ‘허용’)'));
     }).catch(()=>setSt('off'));
     // 서비스 워커가 '받았다·띄웠다'를 알려 줌 → 도착 문제인지 휴대폰 알림 표시 설정 문제인지 구분.
     const onMsg=(e:MessageEvent)=>{const d=e.data as {gj?:string;ok?:boolean;error?:string;got?:boolean;v?:string};
@@ -71,7 +74,7 @@ export function AlertSetup({areas}:{areas:Area[]}){
         perm=perm==='granted'?perm:await Notification.requestPermission();
       }
       if(perm!=='granted'){setSt(perm==='denied'?'denied':'off');ga('push_subscribe',{result:perm,browser:browser()});
-        if(perm==='default'){setHelp(true);setMsg('허용 창이 뜨지 않았어요. 주소창 옆 사이트 아이콘(🔒 또는 내근처 아이콘)을 눌러 → 알림 ‘허용’으로 바꾼 뒤 다시 눌러 주세요.');}
+        if(perm==='default'){setHelp(true);setMsg(twa()?`허용 창이 뜨지 않았어요. ${APP_SET}으로 바꾼 뒤 다시 눌러 주세요.`:'허용 창이 뜨지 않았어요. 주소창 옆 사이트 아이콘(🔒 또는 내근처 아이콘)을 눌러 → 알림 ‘허용’으로 바꾼 뒤 다시 눌러 주세요.');}
         return;}
       if(!sub){
         const reg=prep.reg??await navigator.serviceWorker.register('/sw.js',{scope:'/'});await navigator.serviceWorker.ready;
@@ -100,7 +103,7 @@ export function AlertSetup({areas}:{areas:Area[]}){
   async function test(){
     setHelp(true);
     const sub=await inspect();if(!sub)return setSt('off');
-    if(Notification.permission!=='granted'){setSt('off');setMsg('알림 허용이 빠져 있어요. 맨 위 ‘🔔 우리 동네 알림 받기’를 누른 뒤 ‘허용’을 눌러 주세요. (또는 주소창 옆 사이트 아이콘 → 알림 ‘허용’)');return;}
+    if(Notification.permission!=='granted'){setSt('off');setMsg('알림 허용이 빠져 있어요. 맨 위 ‘🔔 우리 동네 알림 받기’를 누른 뒤 ‘허용’을 눌러 주세요. '+(twa()?`(또는 ${APP_SET})`:'(또는 주소창 옆 사이트 아이콘 → 알림 ‘허용’)'));return;}
     note('휴대폰 도착','기다리는 중…');note('알림 띄우기','-');
     const r=await post('test',{endpoint:sub.endpoint}).catch(()=>({ok:false,error:'network'})) as {ok?:boolean;error?:string;result?:string;status?:number};ga('push_test',{ok:!!r.ok,status:r.status??0,browser:browser()});
     note('서버 발송',`${r.ok?'✅':'❌'} ${r.result??r.error??''} (푸시 서버 응답 ${r.status??'-'})`);
@@ -127,14 +130,14 @@ export function AlertSetup({areas}:{areas:Area[]}){
   return <>
   <button type="button" className="nr-hero small nr-alert-hero" onClick={hero} disabled={st==='busy'||st==='checking'}>
     <h1>🔔 우리 동네 알림 받기</h1>
-    <p>앱 설치 없이, 아침마다 우리 동네 날씨와 쉬는 날 문 연 약국을 휴대폰 알림으로 보내 드려요.</p>
+    <p>{app?'':'앱 설치 없이, '}아침마다 우리 동네 날씨와 쉬는 날 문 연 약국을 휴대폰 알림으로 보내 드려요.</p>
     <span className="nr-alert-hero-go">{st==='busy'?'등록 중…':st==='on'?'✅ 받는 중 · 눌러서 시험 알림 보내기':ready?'👉 여기를 눌러 알림 받기':'아래 안내를 확인해 주세요'}</span>
   </button>
   <section className="nr-alerts">
     {st==='inapp'&&<div className="gj-locate-help"><b>🔔 {inapp()} 안에서는 알림을 받을 수 없어요</b><p>{ext?'아래 버튼으로 휴대폰 브라우저에서 열면 알림을 받을 수 있어요.':<>오른쪽 아래(또는 위) <b>⋯ 메뉴 → ‘Safari로 열기’</b>를 누른 뒤 다시 와 주세요.</>}</p>{ext&&<a className="gj-locate-ext" href={ext}>🌐 휴대폰 브라우저로 열기</a>}</div>}
     {st==='ios-home'&&<div className="gj-locate-help"><b>🔔 아이폰은 홈 화면에 추가해야 알림을 받을 수 있어요</b><ol><li>아래 <b>공유 버튼(⬆︎)</b> → <b>‘홈 화면에 추가’</b></li><li>홈 화면의 ‘내근처’ 아이콘으로 다시 열기</li><li>이 페이지에서 ‘알림 받기’ 누르기</li></ol><p className="gj-locate-sub">iOS 16.4 이상에서 돼요.</p></div>}
     {st==='unsupported'&&<p className="gj-locate-help">이 브라우저는 알림을 지원하지 않아요. 크롬·삼성 인터넷·사파리(홈 화면 추가) 최신 버전에서 열어 주세요.</p>}
-    {st==='denied'&&<div className="gj-locate-help"><b>🔔 알림이 차단돼 있어요</b><p>{isIos()?'설정 앱 → 알림 → 내근처 → 알림 허용':'주소창 왼쪽 아이콘(⚙️ 또는 자물쇠) → 권한 → 알림 → ‘허용’'} 후 이 페이지를 새로고침해 주세요.</p></div>}
+    {st==='denied'&&<div className="gj-locate-help"><b>🔔 알림이 차단돼 있어요</b><p>{app?APP_SET:isIos()?'설정 앱 → 알림 → 내근처 → 알림 허용':'주소창 왼쪽 아이콘(⚙️ 또는 자물쇠) → 권한 → 알림 → ‘허용’'}{app?'으로 바꾸고 앱을 완전히 닫았다가 다시 열어 주세요.':' 후 이 페이지를 새로고침해 주세요.'}</p></div>}
     {(st==='off'||st==='on'||st==='busy'||st==='checking')&&<>
       <div className="nr-alert-form">
         <label><b>📍 지역</b>
@@ -151,7 +154,8 @@ export function AlertSetup({areas}:{areas:Area[]}){
     </>}
     {msg&&<p className="nr-alert-msg">{msg}</p>}
     {(help||st==='on')&&<details className="nr-alert-help" open={help}><summary>알림이 안 보일 때</summary>
-      {browser()==='samsung'?<ol>
+      {app?<ol><li>{APP_SET}</li><li>휴대폰 설정 → 애플리케이션 → 내근처 → 배터리를 ‘제한 없음’으로(절전 때문에 늦거나 안 오는 경우)</li><li>방해 금지 모드가 켜져 있으면 끄기</li><li>‘알림 끄기’ → ‘알림 받기’를 다시 누른 뒤 ‘시험 알림 보내기’</li></ol>
+      :browser()==='samsung'?<ol>
         <li>가장 쉬운 방법: 주소창 옆 <b>사이트 아이콘(🔒 또는 내근처 아이콘)</b>을 눌러 → <b>알림 ‘허용’</b></li>
         <li>삼성 인터넷 <b>메뉴(≡) → 설정 → 사이트 및 다운로드 → 알림</b>에서 ‘알림 허용’을 켜고, 목록에서 <b>near.guidejung.com</b>이 켜져 있는지 확인</li>
         <li>휴대폰 <b>설정 → 애플리케이션 → 삼성 인터넷 → 알림</b>에서 ‘알림 허용’ 켜기(‘사이트 알림’ 항목도)</li>

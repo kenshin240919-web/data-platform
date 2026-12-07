@@ -287,6 +287,38 @@
                         android:host="benefit.guidejung.com"/>
                 </intent-filter>
             
+                <intent-filter android:autoVerify="true">
+                    <action android:name="android.intent.action.VIEW"/>
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE"/>
+                    <data android:scheme="https"
+                        android:host="job.guidejung.com"/>
+                </intent-filter>
+            
+                <intent-filter android:autoVerify="true">
+                    <action android:name="android.intent.action.VIEW"/>
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE"/>
+                    <data android:scheme="https"
+                        android:host="cvs.guidejung.com"/>
+                </intent-filter>
+            
+                <intent-filter android:autoVerify="true">
+                    <action android:name="android.intent.action.VIEW"/>
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE"/>
+                    <data android:scheme="https"
+                        android:host="movie.guidejung.com"/>
+                </intent-filter>
+            
+                <intent-filter android:autoVerify="true">
+                    <action android:name="android.intent.action.VIEW"/>
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE"/>
+                    <data android:scheme="https"
+                        android:host="stock.guidejung.com"/>
+                </intent-filter>
+            
 
             
         </activity>

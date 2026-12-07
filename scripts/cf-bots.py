@@ -19,6 +19,7 @@ HOSTS = [('guidejung.com' if h == '@' else f'{h}.guidejung.com') for h in (os.en
 BIG = {'trip.guidejung.com'}
 OUT = Path(__file__).resolve().parents[1] / 'reports/cf'
 ASSET = ('js', 'css', 'woff2', 'png', 'svg', 'webp', 'ico')
+# /cdn-cgi/(Cloudflare 차단·확인 화면의 css·그림, rum)는 우리 파일이 아니라 뺀다 — 12/6 gj-A로 막은 대역의 '화면 파일 200'이 이것뿐이었음
 # 요약 세 줄에서 빼는 것: 통과시키는 AI 검색·우리 수집기 이름(cf-waf.py NAMES와 같게)
 GOOD = ('perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azureai-searchbot', 'guidejung')
 OLD = re.compile(r'Windows NT 10\.0; Win64; x64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/(\d+)\.[\d.]+ Safari/537\.\d+$')
@@ -86,7 +87,7 @@ def asn(v, ip):
 
 
 Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneTag:$z}){
- x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:$h,requestSource:"eyeball",verifiedBotCategory:""},orderBy:[count_DESC]){
+ x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:$h,requestSource:"eyeball",verifiedBotCategory:"",clientRequestPath_notlike:"/cdn-cgi/%"},orderBy:[count_DESC]){
   count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName}}}}}"""
 
 
@@ -156,7 +157,7 @@ def main():
                     html = t == 'html' and d['edgeResponseStatus'] == 200
                     if html:
                         e['html'] += c
-                    elif t in ASSET:
+                    elif t in ASSET and d['edgeResponseStatus'] == 200:
                         e['asset'] += c
                     if d['edgeResponseStatus'] in (403, 429, 503):
                         e['blk'] += c
