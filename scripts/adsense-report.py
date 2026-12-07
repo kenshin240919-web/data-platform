@@ -136,6 +136,40 @@ BASE = (dt.date(2026, 11, 9), dt.date(2026, 11, 29))  # 게재 제한(11/30) 전
 BLOCK = [0, 0, 2, 2, 4, 4, 4]  # 요일(월=0)마다 그 묶음의 첫 요일: 월·화 / 수·목 / 금·토·일
 
 
+def countries(acc, start, end):
+    """12/7: 나라별 — 12/5 21:52 KST부터 한국 밖 방문엔 광고 코드를 안 부름(gj_cc). 한국 밖 광고 요청이 0에 가까워졌는지 본다."""
+    M = ['AD_REQUESTS', 'IMPRESSIONS', 'CLICKS']
+    rows, _ = report(acc, start, end, ['DATE', 'COUNTRY_CODE'], M)
+    dates = sorted({r['DATE'] for r in rows})
+    kr, ex, by = {}, {}, {}
+    for r in rows:
+        tgt = kr if r['COUNTRY_CODE'] == 'KR' else ex
+        a = tgt.setdefault(r['DATE'], dict.fromkeys(M, 0.0))
+        for m in M:
+            a[m] += r[m]
+        if r['COUNTRY_CODE'] != 'KR':
+            c = by.setdefault(r['COUNTRY_CODE'] or '(모름)', {'d': {}, **dict.fromkeys(M, 0.0)})
+            c['d'][r['DATE']] = c['d'].get(r['DATE'], 0) + r['AD_REQUESTS']
+            for m in M:
+                c[m] += r[m]
+    z = dict.fromkeys(M, 0.0)
+    n0 = lambda v: f'{round(v):,}'  # noqa: E731
+    L = ['## 나라별 (한국 / 한국 밖)', '',
+         '12/5 21:52 KST부터 한국 밖 방문에는 광고 코드를 부르지 않음 → 12/6부터 한국 밖 광고 요청이 0에 가까우면 구글 기록에도 반영된 것.', '',
+         table(['날짜', '한국 요청', '한국 노출', '한국 클릭', '한국 밖 요청', '한국 밖 노출', '한국 밖 클릭', '한국 밖 요청 비중'],
+               [[d, n0(kr.get(d, z)['AD_REQUESTS']), n0(kr.get(d, z)['IMPRESSIONS']), n0(kr.get(d, z)['CLICKS']),
+                 n0(ex.get(d, z)['AD_REQUESTS']), n0(ex.get(d, z)['IMPRESSIONS']), n0(ex.get(d, z)['CLICKS']),
+                 pct(ex.get(d, z)['AD_REQUESTS'] / ((kr.get(d, z)['AD_REQUESTS'] + ex.get(d, z)['AD_REQUESTS']) or 1))]
+                for d in dates]), '']
+    top = sorted(by.items(), key=lambda kv: -kv[1]['AD_REQUESTS'])[:5]
+    if top:
+        L += ['### 한국 밖 상위 5개 나라 (날짜별 광고 요청)', '',
+              table(['나라'] + [d[5:] for d in dates] + ['요청 합계', '노출', '클릭'],
+                    [[cc] + [n0(c['d'].get(d, 0)) for d in dates] + [n0(c['AD_REQUESTS']), n0(c['IMPRESSIONS']), n0(c['CLICKS'])]
+                     for cc, c in top]), '']
+    return L
+
+
 def build(acc, out_dir, n=7, block=False):
     end = dt.datetime.now(KST).date() - dt.timedelta(days=1)
     if block:  # 묶음 길이가 2·2·3일로 달라 바로 앞 묶음 대신 지난주 같은 요일과 비교
@@ -205,9 +239,14 @@ def build(acc, out_dir, n=7, block=False):
         L += [f'## {title}', '', table(['구분', '수익', '비중', '페이지 RPM', '노출', '노출 클릭률'], [
             [r[dim] or '(이름 없음)', money(r[E]), pct(r[E] / total) if total else '—', money(r['PAGE_VIEWS_RPM']),
              f'{round(r["IMPRESSIONS"]):,}', pct(r['IMPRESSIONS_CTR'])] for r in sorted(rs, key=lambda r: -r[E])]), '']
-    days, _ = report(acc, start, end, ['DATE'], [E, 'PAGE_VIEWS'])
-    L += ['## 날짜별', '', table(['날짜', '수익', '페이지 조회'],
-                                 [[r['DATE'], money(r[E]), f'{round(r["PAGE_VIEWS"]):,}'] for r in sorted(days, key=lambda r: r['DATE'])]), '']
+    # 12/7: 날마다 채워진 비율·쪽당 노출이 오르는지(게재 제한 회복) 보려고 광고 요청·채움·노출 칸 추가
+    days, _ = report(acc, start, end, ['DATE'], [E, 'PAGE_VIEWS', 'AD_REQUESTS', 'AD_REQUESTS_COVERAGE', 'IMPRESSIONS'])
+    L += ['## 날짜별', '', table(['날짜', '수익', '페이지 조회', '광고 요청', '채워진 비율', '노출', '쪽당 노출'],
+                                 [[r['DATE'], money(r[E]), f'{round(r["PAGE_VIEWS"]):,}', f'{round(r["AD_REQUESTS"]):,}',
+                                   pct(r['AD_REQUESTS_COVERAGE']), f'{round(r["IMPRESSIONS"]):,}',
+                                   f'{r["IMPRESSIONS"] / r["PAGE_VIEWS"]:.1f}' if r['PAGE_VIEWS'] else '—']
+                                  for r in sorted(days, key=lambda r: r['DATE'])]), '']
+    L += countries(acc, start, end)
     p = pathlib.Path(out_dir) / f'{name}-{end.isoformat()}.md'
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text('\n'.join(L), encoding='utf-8')
