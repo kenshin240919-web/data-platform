@@ -33,6 +33,10 @@ const data=JSON.parse(readFileSync(input,'utf8'));
 if(data.subset){console.log(`${input} is the small build file; D1 is loaded from the full export (GitHub Actions trip-collect).`);process.exit(0);}
 const items=data.items??[];
 if(!items.length)throw new Error(`no items in ${input}`);
+// Owner corrections (apps/trip/data/place-fix.json, {id:{field:value}}) win over the source on every load, so a later
+// TourAPI sync does not bring the old value back (12/7 바다화원 본점). Keys starting with '_' are notes.
+const FIX=join(ROOT,'apps/trip/data/place-fix.json');
+if(existsSync(FIX)){const fix=JSON.parse(readFileSync(FIX,'utf8'));for(const p of items){const f=fix[p.id];if(f)for(const[k,v]of Object.entries(f))if(!k.startsWith('_'))p[k]=v;}}
 const s=v=>v===null||v===undefined?'NULL':typeof v==='number'?(Number.isFinite(v)?String(v):'NULL'):`'${String(v).replace(/'/g,"''")}'`;
 const flag=v=>v===true?1:'NULL';
 // Same as listRank in packages/ui/src/search.ts: quality first, then photo · introduction length, "(구)…" names last.
