@@ -26,6 +26,8 @@ OPEN = (f'{PATH} in {{"/ads.txt" "/app-ads.txt" "/robots.txt" "/llms.txt" "/llms
         f'or starts_with({PATH}, "/sitemap") or starts_with({PATH}, "/wp-sitemap") or starts_with({PATH}, "/.well-known/")')
 # Cloudflare '확인된 로봇'에 없는 다음(카카오 7625·38099)과 네이버(23576)는 통신사 번호로 뺀다(UA 사칭 불가)
 KR = [7625, 38099, 23576]
+# 한국 밖에서만 막는 위장 UA(그대로 일치) — 12/8 아이폰 Safari 26.6.3: 24시간 한국 밖 4,981요청·1,652 IP·490개 통신사, 한국 안 0건, 화면 파일 0(HTML·favicon만), gj-D 확인을 자동으로 풂
+BAD_UA = ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.3 Mobile/15E148 Safari/604.1']
 # Bing 공식 bingbot IP(https://www.bing.com/toolbox/bingbot.json, 12/6 받음 29개) — Cloudflare가 확인된 로봇으로 못 알아본 진짜 bingbot이 gj-B에 걸려서(12/5 2건)
 BINGBOT = ('157.55.39.0/24 207.46.13.0/24 40.77.167.0/24 13.66.139.0/24 13.66.144.0/24 52.167.144.0/24 13.67.10.16/28 13.69.66.240/28 '
            '13.71.172.224/28 139.217.52.0/28 52.130.224.112/28 191.233.204.224/28 20.36.108.32/28 20.43.120.16/28 40.79.131.208/28 '
@@ -45,7 +47,8 @@ def asns(xs):
 RULES = [
     {'ref': 'gj_skip', 'description': 'gj-S 확인된 로봇·다음·네이버·bingbot IP·공개 파일 통과', 'action': 'skip',
      'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']}, 'expression': f'cf.client.bot or {asns(KR)} or ip.src in {{{BINGBOT}}} or {OPEN}'},
-    {'ref': 'gj_a', 'description': 'gj-A 봇 대역 차단', 'action': 'block', 'expression': asns(A)},
+    {'ref': 'gj_a', 'description': 'gj-A 봇 대역·위장 UA 차단', 'action': 'block',
+     'expression': f'{asns(A)} or (ip.src.country ne "KR" and ip.src.asnum ne 15169 and http.user_agent in {{{" ".join(chr(34) + u + chr(34) for u in BAD_UA)}}})'},
     {'ref': 'gj_skip2', 'description': 'gj-S2 AI 검색·우리 수집기 이름 통과', 'action': 'skip',
      'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']},
      'expression': ' or '.join(f'lower(http.user_agent) contains "{n}"' for n in NAMES)},
