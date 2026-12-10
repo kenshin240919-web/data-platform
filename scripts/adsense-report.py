@@ -167,6 +167,18 @@ def countries(acc, start, end):
               table(['나라'] + [d[5:] for d in dates] + ['요청 합계', '노출', '클릭'],
                     [[cc] + [n0(c['d'].get(d, 0)) for d in dates] + [n0(c['AD_REQUESTS']), n0(c['IMPRESSIONS']), n0(c['CLICKS'])]
                      for cc, c in top]), '']
+    # 12/10: 한국 밖 요청이 어느 사이트(도메인)에서 났는지 — gj_cc 새는 경로 찾기
+    rows, _ = report(acc, start, end, ['DATE', 'DOMAIN_NAME', 'COUNTRY_CODE'], ['AD_REQUESTS'])
+    dom = {}
+    for r in rows:
+        if r['COUNTRY_CODE'] != 'KR' and r['AD_REQUESTS']:
+            k = (r['DOMAIN_NAME'] or '(모름)', r['COUNTRY_CODE'] or '(모름)')
+            dom.setdefault(k, {})[r['DATE']] = dom.get(k, {}).get(r['DATE'], 0) + r['AD_REQUESTS']
+    if dom:
+        L += ['### 한국 밖 광고 요청 — 사이트 × 나라 (상위 15)', '',
+              table(['사이트', '나라'] + [d[5:] for d in dates] + ['합계'],
+                    [[k[0], k[1]] + [n0(v.get(d, 0)) for d in dates] + [n0(sum(v.values()))]
+                     for k, v in sorted(dom.items(), key=lambda kv: -sum(kv[1].values()))[:15]]), '']
     return L
 
 
