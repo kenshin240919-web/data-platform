@@ -7,6 +7,7 @@ on:
       hosts: {description: '하위 도메인(쉼표, 비우면 전체)', default: ''}
       hours: {description: '마지막 몇 시간', default: '24'}
       ua: {description: 'UA 하나 그대로(ASN 대신, 한국 안·밖 비교)', default: ''}
+      leak: {description: '한국 밖 광고 누수 점검 날짜(YYYY-MM-DD, KST)', default: ''}
       ga: {description: 'GA 나라별', type: boolean, default: false}
 permissions:
   contents: write
@@ -25,6 +26,12 @@ jobs:
           HOSTS: ${{ inputs.hosts }}
           HOURS: ${{ inputs.hours }}
         run: python3 scripts/cf-detail.py
+      - if: inputs.leak != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DAY: ${{ inputs.leak }}
+          HOSTS: ${{ inputs.hosts }}
+        run: python3 scripts/cf-leak.py
       - if: inputs.ga
         env:
           GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
