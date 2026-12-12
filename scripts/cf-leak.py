@@ -43,17 +43,25 @@ def main():
                 g['html' if t == 'html' else 'json' if t == 'json' else 'file'] += c
                 g['hr'][f"{datetime.fromisoformat(d['datetimeHour'].replace('Z', '+00:00')).astimezone(KST):%H}"] += c
             time.sleep(0.9)
-        out, odd = [], []
+        out, odd, east = [], [], []
+        ccs = defaultdict(set)  # 같은 UA가 다른 나라로도 왔는지(로밍·VPN·통신망 갈아탐)
+        for (ip, ua, cc) in G:
+            ccs[ua].add(cc)
         for (ip, ua, cc), g in G.items():
             n, name = b.asn(v, ip)
             if not n:
                 n, name = b.ris(rt, ip)
-            row = (g['html'], g['file'], g['json'], cc, n, name[:34], ua[:150], ' '.join(sorted(g['hr'])))
+            row = (g['html'], g['file'], g['json'], cc, n, name[:34], ua[:260], ' '.join(sorted(g['hr'])))
+            if cc != 'KR' and cc in ('CN', 'JP', 'SG', 'HK', 'TW') and n != 15169 and 'bot' not in ua.lower():
+                east.append(row)
+            if cc == 'KR' and 'KR' in ccs[ua] and len(ccs[ua]) > 1 and ccs[ua] & {'CN', 'JP', 'SG', 'HK', 'TW'} and len(ccs[ua]) <= 3 and len(ua) > 130:
+                east.append(row)
             if cc != 'KR' and g['html'] and g['file'] >= 3:
                 out.append(row)
             elif cc == 'KR' and g['html'] and not any(w in name.upper() for w in ('KR', 'KOREA', 'KAKAO', 'NAVER', 'LG', 'SK ', 'DLIVE', 'HCN', 'CMB')):
                 odd.append(row)
-        for name, rows in (('한국 밖 나라인데 HTML + 화면 파일 3개 이상', out), ('나라는 KR인데 통신사 이름이 한국이 아님', odd)):
+        for name, rows in (('한국 밖 나라인데 HTML + 화면 파일 3개 이상', out), ('나라는 KR인데 통신사 이름이 한국이 아님', odd),
+                           ('동아시아 나라(CN·JP·SG·HK·TW) 전부와 같은 UA로 온 KR', east)):
             rows.sort(key=lambda r: -r[1])
             L += [f'## {h} — {name}: {len(rows)}명', '', f'오류 {errs} · 한도 닿음 {cap}', '', '| HTML | 파일 | json | 나라 | 통신사 | 시각(KST) | UA |', '|---|---|---|---|---|---|---|']
             L += [f'| {a} | {f} | {j} | {cc} | AS{n} {nm} | {hr} | `{ua.replace("|", "/")}` |' for a, f, j, cc, n, nm, ua, hr in rows[:40]] + ['']
