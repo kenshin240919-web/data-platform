@@ -21,6 +21,8 @@ Q = """query($z:String!,$a:Time!,$b:Time!,$h:String!){viewer{zones(filter:{zoneT
   count dimensions{clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName clientRequestPath clientRequestQuery clientRequestHTTPMethodName securityAction securitySource}}}}}"""
 
 
+if UA:  # 12/12: 몇 시에 어느 사이트를 열었는지(우리 PC 작업 기록과 맞춰 보기)
+    Q = Q.replace('dimensions{', 'dimensions{datetimeHour ')
 Q = Q.replace('UAF', ',userAgent:$u' if UA else '').replace('$h:String!)', '$h:String!,$u:String!)' if UA else '$h:String!)')
 
 
@@ -52,7 +54,7 @@ def main():
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     G = defaultdict(lambda: {'n': 0, 'ips': set(), 'path': Counter(), 'st': Counter(), 'ct': Counter(), 'm': Counter(), 'sec': Counter(), 'hr': Counter(), 'q': Counter()})
     tot = defaultdict(lambda: [0, set()])
-    U = defaultdict(lambda: {'n': 0, 'ips': Counter(), 'ct': Counter(), 'sec': Counter(), 'cc': Counter(), 'asn': Counter(), 'host': Counter(), 'path': Counter()})
+    U = defaultdict(lambda: {'n': 0, 'ips': Counter(), 'ct': Counter(), 'sec': Counter(), 'cc': Counter(), 'asn': Counter(), 'host': Counter(), 'path': Counter(), 'hh': Counter()})
     errs, capped = [], 0
     for h in b.HOSTS:
         step = 2 if h in b.BIG else 6
@@ -80,6 +82,9 @@ def main():
                     u['asn'][n] += c
                     u['host'][h.split('.')[0]] += c
                     u['path'][short(d['clientRequestPath'])] += c
+                    if d.get('datetimeHour'):
+                        t = datetime.fromisoformat(d['datetimeHour'].replace('Z', '+00:00')).astimezone(KST)
+                        u['hh'][(f'{t:%m-%d %H}시', h.split('.')[0], n)] += c
                     continue
                 if n not in ASNS:
                     continue
@@ -109,7 +114,8 @@ def main():
                   f'- IP당 HTML 200 쪽수: 받은 IP {len(got):,} · 가장 많은 IP {got[0] if got else 0:,} · 가운데 {got[len(got)//2] if got else 0:,} · 1쪽만 받은 IP {sum(1 for x in got if x == 1):,}',
                   f'- 종류·상태 {top(u["ct"], 10)}', f'- 보안 {top(u["sec"], 6)}', f'- 나라 {top(u["cc"], 10)}',
                   f'- 통신사 {top(Counter({f"{a}({names.get(a, chr(63))[:20]})": c for a, c in u["asn"].items()}), 10)}',
-                  f'- 사이트 {top(u["host"], 10)}', f'- 경로 {top(u["path"], 10)}', '']
+                  f'- 사이트 {top(u["host"], 10)}', f'- 경로 {top(u["path"], 10)}',
+                  '- 시각(KST)·사이트·통신사 ' + ' / '.join(f'{t} {h} AS{a} {c:,}' for (t, h, a), c in sorted(u['hh'].items())[:80]), '']
         (b.OUT / f"상세-{end.astimezone(KST):%Y-%m-%d}-UA.md").write_text(chr(10).join(L), encoding='utf-8')
         print('OK UA', errs[:3])
         return
