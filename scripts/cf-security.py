@@ -3,7 +3,9 @@
 어제(한국 날짜) firewallEventsAdaptive(차단·사람 확인·Bot Fight Mode·속도 제한)를 1시간씩 읽어 규칙×사이트, ASN, '막히면 안 되는' 로봇 걸림을 센다.
 방문자 IP는 남기지 않는다. 애드센스 숫자 없음. 환경변수 DAY=YYYY-MM-DD(비우면 어제).
 """
-import json, os, re, sys, time, urllib.error, urllib.request
+import json, os, re, socket, sys, time, urllib.error, urllib.request
+from functools import lru_cache
+from ipaddress import ip_address, ip_network
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,6 +19,31 @@ GOOD = re.compile(r'Googlebot|Mediapartners|AdsBot|Google-InspectionTool|Yeti|Da
 Q = """query($z:String!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){
  x: firewallEventsAdaptive(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b},orderBy:[datetime_ASC]){
   action source description ruleId clientAsn clientASNDescription clientCountryName clientRequestHTTPHost userAgent sampleInterval clientIP clientRequestPath clientRequestHTTPMethodName datetime}}}}"""
+
+
+@lru_cache(None)
+def bing_nets():
+    req = urllib.request.Request('https://www.bing.com/toolbox/bingbot.json', headers={'User-Agent': 'Mozilla/5.0'})
+    return [ip_network(list(p.values())[0]) for p in json.loads(urllib.request.urlopen(req, timeout=30).read())['prefixes']]
+
+
+@lru_cache(None)
+def real_bot(ua, ip):
+    """12/12: bingbot·Googlebot 이름이 진짜인지 — 공식 IP 목록(빙)과 역방향+정방향 DNS. IP는 보고서에 남기지 않음."""
+    dom = ('.search.msn.com',) if 'bingbot' in ua.lower() else ('.googlebot.com', '.google.com') if 'googlebot' in ua.lower() else None
+    if not dom:
+        return ''
+    try:
+        listed = dom[0] == '.search.msn.com' and any(ip_address(ip) in n for n in bing_nets() if n.version == ip_address(ip).version)
+    except Exception:
+        listed = None  # 목록을 못 받음
+    try:
+        host = socket.gethostbyaddr(ip)[0]
+        dns = host.endswith(dom) and ip in {a[4][0] for a in socket.getaddrinfo(host, None)}
+    except OSError:
+        dns = False
+    t = '진짜' if dns or listed else '사칭(공식 IP 목록·역방향 DNS 모두 아님)' if listed is False else 'DNS 아님·목록 못 받음'
+    return f' · **{t}**'
 
 
 def call(url, body=None):
@@ -64,7 +91,7 @@ def main():
                 e['p'][x['clientRequestPath'][:50]] += c
                 e['q'] += c if x['clientRequestHTTPMethodName'] == 'GET' else 0
             if GOOD.search(x['userAgent'] or ''):
-                good[(key, (x['clientASNDescription'] or '')[:24].replace('|', ' '), (x['userAgent'] or '')[:90].replace('|', ' '))] += c
+                good[(key, (x['clientASNDescription'] or '')[:24].replace('|', ' '), (x['userAgent'] or '')[:90].replace('|', ' ') + '`' + real_bot(x['userAgent'] or '', x['clientIP']))] += c
     L = [f'# Cloudflare 보안 규칙에 걸린 요청 {day} (한국 날짜)', '', f'합계 {sum(hosts.values()):,}건' + (f' (1시간 1만 건 한도에 닿은 시간 {capped}개 — 실제는 더 많음)' if capped else ''), '',
          '## 규칙별', '', '| 규칙 | 건수 | 많은 사이트 |', '|---|--:|---|']
     for k, v in sorted(rule.items(), key=lambda t: -sum(t[1].values())):
@@ -79,7 +106,7 @@ def main():
         L.append(f"| {e['n']:,} | {e['asn']} | {' '.join(e['h'])} | {hm(min(e['t']))}~{hm(max(e['t']))} | {len(e['p'])} | {e['q']:,} | "
                  + ' '.join(f'{p}({n})' for p, n in e['p'].most_common(4)).replace('|', ' ') + f" | {e['ua'][:150].replace('|', ' ')} |")
     L += ['', '## 막히면 안 되는 이름(검색·AI 로봇, 우리 수집기)이 걸린 것', '', 'UA 이름만 보므로 사칭도 섞임 — 통신사 이름으로 진짜인지 판단.', '']
-    L += [f'- {c:,} · {k} · {d} · `{u}`' for (k, d, u), c in good.most_common(25)] or ['- 없음']
+    L += [f'- {c:,} · {k} · {d} · `{u}' for (k, d, u), c in good.most_common(25)] or ['- 없음']
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f'보안-{day}.md').write_text('\n'.join(L) + '\n', encoding='utf-8')
     print(f'{day}: {sum(hosts.values()):,}건, 규칙 {len(rule)}개')
