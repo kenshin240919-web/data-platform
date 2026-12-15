@@ -4,6 +4,7 @@ import type {Metadata} from 'next';
 import {AdSlot} from '@guidejung/ui/ads';
 import {CHARGE,SITE,TRIP,WEATHER,fetched,findRest,fmtDate,rests,restsOn,roadName,won} from '../../../lib/data';
 import {Connect,linksNear} from '@guidejung/ui/network';
+import {CareBox} from '@guidejung/ui/care';
 import {Faq,JsonLd,breadcrumbLd,eun,type QA} from '@guidejung/ui/seo';
 
 export const dynamicParams=false;
@@ -27,6 +28,7 @@ export default async function RestPage(props:Props){
     <p className="muted small">{road}{r.dir?` · ${r.dir} 방향`:''} · {r.area}</p>
     <section className="tf-hero rest"><p className="tf-answer">{best?<>대표 음식 <b>{best.name}</b></>:<>{r.name}</>}</p>
       <p className="tf-sub">{[best&&Number(best.cost)?`${Number(best.cost).toLocaleString()}원`:'',g?`휘발유 ${g.toLocaleString()}원`:'',r.facilities.length?`편의시설 ${r.facilities.length}가지`:''].filter(Boolean).join(' · ')}</p></section>
+    <CareBox code={r.charge} lat={r.lat} lon={r.lng} ev="tf" title="가는 길에 아프면 — 근처 병원·약국"/>
     <div className="tf-cross"><a href={`https://map.kakao.com/link/to/${encodeURIComponent(r.name)},${r.lat},${r.lng}`} target="_blank" rel="noopener noreferrer">🧭 길찾기</a>
       <Link href={`/road/${r.routeNo}`}>🛣️ {road} 교통상황</Link><a href={`${CHARGE}/region/${r.charge}`}>⚡ 주변 충전소</a><a href={`${WEATHER}/region/${r.weather}`}>🌤️ {r.area} 날씨</a><a href={`${TRIP}/search?lat=${r.lat}&lon=${r.lng}&radius_km=10`}>🚗 근처 가볼만한곳</a></div>
     {r.foods.length>0&&<><div className="section-heading"><h2>음식 메뉴</h2></div>

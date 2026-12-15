@@ -5,6 +5,7 @@ import {AdSlot} from '@guidejung/ui/ads';
 import {RouteLive} from '../../_components/RouteLive';
 import {Faq,JsonLd,breadcrumbLd,eun,type QA} from '@guidejung/ui/seo';
 import {Connect,nearArea,linksNear,type Link_} from '@guidejung/ui/network';
+import {CareBox} from '@guidejung/ui/care';
 import {SITE,WEATHER,fetched,fmtDate,findRoute,roadName,routes,restsOn,won} from '../../../lib/data';
 
 export const dynamicParams=false;
@@ -33,6 +34,7 @@ export default async function RoutePage(props:Props){
     <nav className="breadcrumbs" aria-label="현재 위치"><Link href="/">내근처 고속도로</Link><span>/</span><Link href="/road">고속도로</Link><span>/</span><span>{name}</span></nav>
     <h1>{name} 실시간 교통상황</h1>
     <p className="muted small">{r.start} ↔ {r.end} · 구간 {r.E.length+r.S.length}개 · 휴게소 {rs.length}곳</p>
+    {(()=>{const m=r.pts?.[Math.floor((r.pts?.length??0)/2)];return m?<CareBox lat={m[0]} lon={m[1]} ev="tf" title="가는 길 근처 병원·약국"/>:null;})()}
     <RouteLive route={r}/>
     {rs.length>0&&<><div className="section-heading"><h2>{name} 휴게소</h2><Link href="/gas">기름값 순위</Link></div>
       <div className="tf-cards">{rs.map(x=>{const f=x.foods.find(y=>y.best)??x.foods[0];return <Link key={x.code} href={`/rest/${x.code}`} className="tf-card">

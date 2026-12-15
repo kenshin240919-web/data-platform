@@ -88,9 +88,9 @@ export function nearRests(lat:number,lon:number,n=2,maxKm=40){
 
 /** Which sister sites matter most from each site (사이트 간 순환): first ones are shown first, up to MAX_LINKS. */
 const ORDER:Record<Site,Site[]>={
-  trip:['parking','hospital','weather','oil','charge','traffic','pharmacy','market','benefit','cvs','movie'],
+  trip:['hospital','pharmacy','parking','weather','job','oil','traffic','charge','market','benefit','cvs','movie'], // 12/15: 병원·약국 앞으로, 일자리 8칸 안(충전소가 밀려 빠짐)
   weather:['trip','hospital','parking','traffic','oil','charge','pharmacy','market','benefit','cvs','movie'],
-  traffic:['oil','service','hospital','parking','trip','charge','weather','rest','benefit','cvs'],
+  traffic:['hospital','pharmacy','oil','service','parking','job','trip','charge','weather','rest','benefit','cvs'], // 12/15: 날씨·휴식이 밀려 빠짐(날씨는 페이지 안에 따로 있음)
   charge:['trip','parking','hospital','weather','service','traffic','academy','rest','benefit','cvs','movie'],
   academy:['hospital','parking','pharmacy','school','trip','weather','civil','benefit','cvs'],
   school:['academy','hospital','pharmacy','parking','weather','trip','civil','benefit','cvs'],
@@ -103,7 +103,7 @@ const ORDER:Record<Site,Site[]>={
   rest:['parking','hospital','trip','weather','pharmacy','oil','market','benefit','cvs','movie'],
   pet:['pharmacy','parking','hospital','weather','trip','rest','market','benefit','cvs'],
   civil:['parking','hospital','pharmacy','weather','school','trip','market','benefit','job','cvs'],
-  market:['parking','hospital','trip','weather','pharmacy','oil','civil','benefit','cvs','movie'],
+  market:['hospital','pharmacy','parking','job','trip','weather','oil','civil','benefit','cvs','movie'], // 12/15: 혜택이 밀려 빠짐
   benefit:['hospital','job','civil','pharmacy','school','academy','market','weather','parking','cvs'],
   job:['benefit','hospital','civil','parking','academy','weather','trip','market','cvs'],
   cvs:['pharmacy','hospital','parking','weather','pet','trip','oil','market','movie'],

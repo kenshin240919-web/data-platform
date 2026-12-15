@@ -40,6 +40,7 @@ SITES = {  # 측정 ID → (사이트, 주소)
     'G-RBTCRWDGP2': ('cal', 'cal.guidejung.com'),
 }
 ORDER = [v[0] for v in SITES.values()]
+CARE = {'traffic': 'tf_link_', 'market': 'mk_link_', 'trip': 'tr_link_'}
 THIS = {'startDate': '7daysAgo', 'endDate': 'yesterday'}
 PREV = {'startDate': '14daysAgo', 'endDate': '8daysAgo'}
 BASE = ['activeUsers', 'newUsers', 'sessions', 'screenPageViews', 'engagementRate', 'userEngagementDuration']
@@ -154,6 +155,10 @@ for site in ORDER:
         'dateRanges': [THIS], 'dimensions': [{'name': 'linkText'}, {'name': 'linkUrl'}, {'name': 'pagePath'}],
         'metrics': [{'name': 'eventCount'}], 'orderBys': [{'metric': {'metricName': 'eventCount'}, 'desc': True}], 'limit': 5,
         'dimensionFilter': {'filter': {'fieldName': 'eventName', 'stringFilter': {'value': 'js_error'}}}})]
+    # 12/15: 고속도로·시장·여행 → 같은 동네 병원·약국·일자리 연결 칸(packages/ui/src/care.tsx, data-ev {접두어}_link_*)
+    if site in CARE:
+        data[site]['care'] = top(pid, 'eventName', 'eventCount', 10, {'dimensionFilter': {'filter': {
+            'fieldName': 'eventName', 'stringFilter': {'matchType': 'BEGINS_WITH', 'value': CARE[site]}}}})
     if site == 'hospital':  # 11/14: 첫 화면 칩(hp_chip_*)·'이럴 땐 여기로'(hp_situ_*) 칸별 클릭
         data[site]['boxes'] = top(pid, 'eventName', 'eventCount', 20, {'dimensionFilter': {'filter': {
             'fieldName': 'eventName', 'stringFilter': {'matchType': 'BEGINS_WITH', 'value': 'hp_'}}}})
@@ -207,6 +212,8 @@ for site in ORDER:
         L.append('- **직접 유입 브라우저**(세션·참여율): ' + ' · '.join(f'`{b} {dev}` {n(m[0])}({m[1] * 100:.0f}%)' for (b, dev), m in d['direct']))
     if d.get('errors'):
         L.append('- **스크립트 오류(js_error)**: ' + ' · '.join(f'`{m}` ({f}, {pg}) {n(v)}회' for (m, f, pg), v in d['errors']))
+    if 'care' in d:
+        L.append('- **병원·약국·일자리 연결 칸 클릭**(12/15~): ' + (' · '.join(f'`{k}` {n(v)}' for k, v in d['care']) if d['care'] else '없음'))
     if 'boxes' in d:
         L.append('- **첫 화면 칸 클릭**(hp_chip_ 내 동네 칩 · hp_situ_ 이럴 땐 여기로): ' + (' · '.join(f'`{k}` {n(v)}' for k, v in d['boxes']) if d['boxes'] else '없음'))
     L.append('')
