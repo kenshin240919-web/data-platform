@@ -9,6 +9,7 @@ on:
       ua: {description: 'UA 하나 그대로(ASN 대신, 한국 안·밖 비교)', default: ''}
       leak: {description: '한국 밖 광고 누수 점검 날짜(YYYY-MM-DD, KST)', default: ''}
       ga: {description: 'GA 나라별', type: boolean, default: false}
+      window: {description: '구간 분석 START|END|ASNS|HOSTS (KST, 예 2026-12-12T00:00|2026-12-15T00:00|9318|hospital,pharmacy,traffic)', default: ''}
 permissions:
   contents: write
 jobs:
@@ -32,6 +33,13 @@ jobs:
           DAY: ${{ inputs.leak }}
           HOSTS: ${{ inputs.hosts }}
         run: python3 scripts/cf-leak.py
+      - if: inputs.window != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          W: ${{ inputs.window }}
+        run: |
+          IFS='|' read -r START END ASNS HOSTS <<< "$W"; export START END ASNS HOSTS
+          python3 scripts/cf-asn-window.py
       - if: inputs.ga
         env:
           GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
