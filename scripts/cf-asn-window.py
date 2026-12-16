@@ -16,7 +16,8 @@ sp.loader.exec_module(b)
 KST = timezone(timedelta(hours=9))
 P = lambda s: datetime.fromisoformat(s).replace(tzinfo=KST)  # noqa: E731
 START, END, CUT = P(os.environ['START']), P(os.environ['END']), P(os.environ.get('CUT') or '2026-12-13T14:32')
-ASNS = {int(x) for x in os.environ.get('ASNS', '9318').split(',')}
+ALL = os.environ.get('ASNS', '9318').strip() == 'all'  # 12/16: 모든 통신사(약국·고속도로 클릭이 어디서 왔나)
+ASNS = set() if ALL else {int(x) for x in os.environ.get('ASNS', '9318').split(',')}
 HOSTS = [f'{h}.guidejung.com' for h in (os.environ.get('HOSTS') or 'hospital').split(',')]
 FOCUS = [tuple(x.split(':', 1)) for x in (os.environ.get('FOCUS') or 'hospital:/,pharmacy:/,traffic:/rest/').split(',')]
 KEY = secrets.token_bytes(16)
@@ -84,12 +85,26 @@ def main():
                              'path': d['clientRequestPath'], 'm': d['clientRequestHTTPMethodName'], 'sec': f"{d.get('securitySource')}/{d.get('securityAction')}", 't': when})
             t = e
             time.sleep(0.8)
-    me = [r for r in rows if r['asn'] in ASNS]
+    me = rows if ALL else [r for r in rows if r['asn'] in ASNS]
     top = lambda c, k=8: ' · '.join(f'{x} {y:,}' for x, y in c.most_common(k)).replace('|', '/')  # noqa: E731
     page = lambda r: r['ct'] == 'html' and r['st'] == 200  # noqa: E731
     L = [f'# 통신사 {sorted(ASNS)} 구간 분석 — {START:%m-%d %H:%M} ~ {END:%m-%d %H:%M} KST', '',
          f'사이트 {[h.split(".")[0] for h in HOSTS]} · 확인된 로봇 제외(eyeball) · 15분 단위 · 한도 닿은 시간 {capped} · 오류 {errs[:4]}',
          'IP는 저장하지 않고 이번 실행에서만 쓰는 비밀값으로 만든 이름(IP-xxxx). 표본 집계라 수는 어림.', '']
+    # 0) 통신사별 — 화면 코드(js)를 받은 요청이 있어야 광고 코드도 불렸을 수 있음
+    A = defaultdict(lambda: {'n': 0, 'pg': 0, 'js': 0, 'ips': set(), 'day': Counter(), 'host': Counter(), 'sec': Counter(), 'ua': Counter()})
+    for r in me:
+        a = A[r['asn']]
+        a['n'] += r['n']; a['ips'].add(r['ip']); a['host'][r['host']] += r['n']; a['sec'][r['sec']] += r['n']
+        if page(r):
+            a['pg'] += r['n']; a['day'][f"{r['t']:%m-%d}"] += r['n']; a['ua'][ua_short(r['ua'])] += r['n']
+        if r['ct'] in ('js', 'javascript') or r['path'].endswith('.js'):
+            a['js'] += r['n']
+    names = rt[1]
+    L += ['## 통신사별(HTML 200 쪽 많은 순 30)', '', '| 통신사 | 요청 | 쪽 | 스크립트 받음 | IP | 날짜별 쪽 | 사이트 | 많은 기기·브라우저 | 보안 |', '|---|---:|---:|---:|---:|---|---|---|---|']
+    for n_, a in sorted(A.items(), key=lambda t: -t[1]['pg'])[:30]:
+        L.append(f"| AS{n_} {str(names.get(n_, ''))[:22]} | {a['n']:,} | {a['pg']:,} | {a['js']:,} | {len(a['ips'])} | {' '.join(f'{d}:{c}' for d, c in sorted(a['day'].items()))} | {top(a['host'], 3)} | `{a['ua'].most_common(1)[0][0] if a['ua'] else ''}` | {top(a['sec'], 2)} |")
+    L.append('')
     # 1) 시간대별
     for h in HOSTS:
         hh = h.split('.')[0]
@@ -118,9 +133,10 @@ def main():
     L += ['## 전체 UA 글자(요청 많은 순 30)', ''] + [f'- {h} {c:,} `{u[:220]}`' for (h, u), c in full.most_common(30)] + ['']
     L += ['## 많이 연 페이지(HTML 200)', '', ' · '.join(f'{h} `{p}` {c:,}' for (h, p), c in path_n.most_common(25)), '']
     # 3) IP 반복
-    G = defaultdict(lambda: {'n': 0, 'pg': 0, 'ua': Counter(), 'hrs': set(), 'host': Counter(), 'first': None, 'last': None, 'sec': Counter(), 'pre': Counter(), 'post': Counter()})
+    G = defaultdict(lambda: {'asn': 0, 'n': 0, 'pg': 0, 'ua': Counter(), 'hrs': set(), 'host': Counter(), 'first': None, 'last': None, 'sec': Counter(), 'pre': Counter(), 'post': Counter()})
     for r in me:
         g = G[r['ip']]
+        g['asn'] = r['asn']
         g['n'] += r['n']
         g['pg'] += r['n'] if page(r) else 0
         g['ua'][ua_short(r['ua'])] += r['n']
@@ -133,7 +149,7 @@ def main():
     L += [f'## 같은 IP 반복(요청 많은 순, IP {len(G):,}개 중 상위 25)', '',
           '| IP | 요청 | 쪽 | 활동 시간 수 | 처음~마지막 | 사이트 | UA 가짓수 | 많이 쓴 UA | 보안 |', '|---|---:|---:|---:|---|---|---:|---|---|']
     for ip, g in sorted(G.items(), key=lambda t: -t[1]['n'])[:25]:
-        L.append(f"| {ip} | {g['n']:,} | {g['pg']:,} | {len(g['hrs'])} | {g['first']:%m-%d %H:%M}~{g['last']:%m-%d %H:%M} | {top(g['host'], 3)} | {len(g['ua'])} | `{g['ua'].most_common(1)[0][0]}` | {top(g['sec'], 2)} |")
+        L.append(f"| {ip} AS{g['asn']} | {g['n']:,} | {g['pg']:,} | {len(g['hrs'])} | {g['first']:%m-%d %H:%M}~{g['last']:%m-%d %H:%M} | {top(g['host'], 3)} | {len(g['ua'])} | `{g['ua'].most_common(1)[0][0]}` | {top(g['sec'], 2)} |")
     L.append('')
     # 4) 차단 뒤 기기 이름을 바꾼 흔적: CUT 전에 자동 브라우저 UA(HeadlessChrome·Pixel 7 Chrome/142)를 쓴 IP가 CUT 뒤 다른 UA로
     auto = lambda u: 'HeadlessChrome' in u or ('Pixel 7' in u and 'Chrome/142' in u)  # noqa: E731
@@ -159,7 +175,7 @@ def main():
         for r in mine:
             ipu[(r['ip'], ua_short(r['ua']), r['ref'] or '(없음)')] += r['n']
         L += [f'  - {ip} `{u}` · 들어온 곳 {ref} · {c:,}' for (ip, u, ref), c in ipu.most_common(15)] + ['']
-    out = b.OUT / f'구간-{START:%Y-%m-%d}-{"_".join(map(str, sorted(ASNS)))}.md'
+    out = b.OUT / f'구간-{START:%Y-%m-%d}-{"전체" if ALL else "_".join(map(str, sorted(ASNS)))}-{"_".join(h.split(".")[0] for h in HOSTS)}.md'
     out.write_text('\n'.join(L), encoding='utf-8')
     print('OK', out.name, len(rows), 'rows', len(me), 'mine', errs[:2])
 
