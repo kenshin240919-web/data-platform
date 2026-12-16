@@ -11,6 +11,9 @@ on:
       days:
         description: '기간(일 수, block = 요일 묶음)'
         default: 'block'
+      range:
+        description: '사이트×날짜 기간 YYYY-MM-DD~YYYY-MM-DD(비우면 안 함)'
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -43,8 +46,10 @@ jobs:
           ADSENSE_REFRESH_TOKEN: ${{ secrets.ADSENSE_REFRESH_TOKEN }}
           SCHEDULE: ${{ github.event.schedule }}
           DAYS: ${{ inputs.days }}
+          RANGE: ${{ inputs.range }}
           BOT_MD: ${{ runner.temp }}/bot.md
         run: |
+          if [ -n "$RANGE" ]; then python scripts/adsense-report.py --out private/adsense --range "$RANGE"; exit 0; fi
           D=7; [ "$SCHEDULE" = '17 20 * * 0,2,4' ] && D=block; [ -n "$DAYS" ] && D=$DAYS
           if [ "$D" = block ]; then python scripts/adsense-report.py --out private/adsense --block; else python scripts/adsense-report.py --out private/adsense --days "$D"; fi
       - name: Commit to private repo

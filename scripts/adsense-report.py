@@ -287,6 +287,19 @@ def main():
         for x in lines:
             print('  ', x)
         return
+    if '--range' in sys.argv:  # 12/16: 정한 기간의 사이트×날짜(클릭이 어느 날 어느 사이트에 몰렸나) — 비공개 저장소에만
+        a, z = (dt.date.fromisoformat(x) for x in sys.argv[sys.argv.index('--range') + 1].split('~'))
+        rows, _ = report(acc, a, z, ['DATE', 'DOMAIN_NAME'], ['CLICKS', 'IMPRESSIONS', 'PAGE_VIEWS', 'ESTIMATED_EARNINGS', 'IMPRESSIONS_CTR'])
+        rows = [r for r in rows if r['CLICKS'] or r['PAGE_VIEWS'] >= 20]
+        L = [f'# 애드센스 사이트×날짜 {a}~{z}', '', '비공개 저장소 전용.', '',
+             table(['날짜', '도메인', '클릭', '노출', '페이지 조회', '노출 클릭률', '수익'],
+                   [[r['DATE'], r['DOMAIN_NAME'], f"{round(r['CLICKS']):,}", f"{round(r['IMPRESSIONS']):,}", f"{round(r['PAGE_VIEWS']):,}", pct(r['IMPRESSIONS_CTR']), money(r['ESTIMATED_EARNINGS'])]
+                    for r in sorted(rows, key=lambda r: (r['DATE'], -r['CLICKS']))])]
+        p = pathlib.Path(sys.argv[sys.argv.index('--out') + 1]) / f'사이트날짜-{a}~{z}.md'
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('\n'.join(L), encoding='utf-8')
+        print(f'보고서 저장: {p.name} (행 {len(rows)}개)')
+        return
     if '--out' not in sys.argv:
         sys.exit('--out DIR 필요(비공개 저장소 폴더)')
     n = int(sys.argv[sys.argv.index('--days') + 1]) if '--days' in sys.argv else 7
