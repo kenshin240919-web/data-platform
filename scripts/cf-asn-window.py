@@ -112,6 +112,10 @@ def main():
             path_n[(r['host'], short(r['path']))] += r['n']
     L += ['## 많이 나온 기기·브라우저', '', '| 사이트 | 기기 · 브라우저 | 요청 | IP |', '|---|---|---:|---:|']
     L += [f'| {h} | `{u}` | {c:,} | {len(ua_ip[(h, u)])} |' for (h, u), c in ua_n.most_common(25)] + ['']
+    full = Counter()
+    for r in me:
+        full[(r['host'], r['ua'])] += r['n']
+    L += ['## 전체 UA 글자(요청 많은 순 30)', ''] + [f'- {h} {c:,} `{u[:220]}`' for (h, u), c in full.most_common(30)] + ['']
     L += ['## 많이 연 페이지(HTML 200)', '', ' · '.join(f'{h} `{p}` {c:,}' for (h, p), c in path_n.most_common(25)), '']
     # 3) IP 반복
     G = defaultdict(lambda: {'n': 0, 'pg': 0, 'ua': Counter(), 'hrs': set(), 'host': Counter(), 'first': None, 'last': None, 'sec': Counter(), 'pre': Counter(), 'post': Counter()})
