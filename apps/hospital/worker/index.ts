@@ -9,7 +9,7 @@ import {actionsHtml} from '../../../packages/ui/src/actions';
 import {blockBot} from '../../../packages/ui/src/bot';
 import {docsHtml,docsOf,joinRoute,type Doc} from './join';
 import {GRADES,GRADE_PAGES} from '../lib/grade';
-import {area,fitted} from '../lib/meta';
+import {area,fitted,TITLE_MAX} from '../lib/meta';
 
 interface Env{ASSETS:Fetcher;DB:D1Database;CACHE:KVNamespace;DATA_GO_KR_KEY?:string;ADMIN_TOKEN?:string}
 const json=(d:unknown,status=200,maxAge=60)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, max-age=${maxAge}`,'access-control-allow-origin':'*'}});
@@ -235,8 +235,10 @@ async function detail(id:string,url:URL,env:Env,ctx:ExecutionContext){
   // 12/16 사용자 규칙: 제목 30자·설명 80자 안쪽(lib/meta.ts fit) — 넘치면 '{병원명} | 내근처 병원', 설명은 마지막 문장부터 줄임
   // 대표 과목: 이름에 든 과목이면 그대로, 아니면 내과(있으면) — 큰 병원은 데이터 dept가 알파벳 첫 과목(피부과)이라
   const md=h.dept&&h.name.includes(deptLabel(h.dept).replace(/과$/,''))?h.dept:h.depts.includes('internal')?'internal':h.dept??h.depts[0]??null,z=area(h.region_name??''),dl=md?`(${deptLabel(md)} 등)`:'';
-  const {title,desc}=fitted([`${h.name} 진료시간`,h.name],[`${z} ${h.name}${dl} 오늘 진료 시간과 요일별·공휴일 진료, 전화번호, 가까운 약국까지 확인하세요.`,
+  const fit=fitted([`${h.name} 진료시간`,h.name],[`${z} ${h.name}${dl} 오늘 진료 시간과 요일별·공휴일 진료, 전화번호, 가까운 약국까지 확인하세요.`,
     `${z} ${h.name}${dl} 오늘·요일별·공휴일 진료 시간과 전화번호를 확인하세요.`,`${z} ${h.name} 오늘·요일별·공휴일 진료 시간과 전화번호를 확인하세요.`,`${h.name} 오늘·요일별·공휴일 진료 시간과 전화번호.`]);
+  // 12/16 사용자: 이름이 길어 '{병원명} | 내근처 병원'도 30자를 넘으면 뒤 이름을 빼고 병원 이름만
+  const title=fit.title.length>TITLE_MAX?h.name:fit.title,desc=fit.desc;
   const canonical=SITE+hospitalPath(h.id);
   const html=(await template(env,url.origin))
     .replace(/<title>[^<]*<\/title>/,`<title>${esc(title)}</title>`)
