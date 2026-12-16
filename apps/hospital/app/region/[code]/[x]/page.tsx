@@ -4,6 +4,7 @@ import {notFound} from 'next/navigation';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {LiveList} from '../../../_components/LiveList';
 import {closeHm,CONDITIONS,COND_KEY,deptCounts,deptSearch,DEPTS,hospitalPath,MIN_DEPT,n,region,regions,SITE,updated,zoneOf,type Card,type Late} from '../../../../lib/data';
+import {area,hourText,meta} from '../../../../lib/meta';
 
 // 시군구 × 과목(소아청소년과 등, 3곳 이상) 또는 × 조건(야간·일요일·공휴일, 1곳 이상) 페이지.
 export const dynamicParams=false;
@@ -35,7 +36,14 @@ async function view(params:P['params']):Promise<(View&{r:NonNullable<ReturnType<
   return null;
 }
 export async function generateMetadata({params}:P):Promise<Metadata>{const v=await view(params);if(!v)return {};
-  return {title:v.filter?`${v.title} ${n(v.count)}곳`:`${v.title} ${n(v.count)}곳 · 야간·일요일 진료 시간`,description:v.desc,alternates:{canonical:`/region/${v.r.id}/${v.x}`}};}
+  // 12/16 사용자 규칙: 제목 30자·설명 80자, 넘치면 꾸밈말 → 곳 수, 설명은 마지막 문장 → 가장 늦게까지 문장 순으로 줄임
+  const {r,x}=v,z=area(r.name),N=n(v.count);
+  if(!v.filter){const d=r.depts[x],name=deptSearch(x),late=d.late?` 가장 늦게까지는 ${d.late.name} ${hourText(d.late.close)}.`:'';
+    const head=`${z} ${name} ${N}곳의 야간·일요일 진료와 요일별 시간.`;
+    return {...meta([`${z} ${name} ${N}곳 진료시간`,`${z} ${name} ${N}곳`,`${z} ${name}`],[`${head}${late} 지금 문 연 곳을 보세요.`,`${head}${late}`,`${head} 지금 문 연 곳을 보세요.`,head]),alternates:{canonical:`/region/${r.id}/${x}`}};}
+  const k=COND_KEY[x],label=k==='night'?'야간 진료 병원':k==='sun'?'일요일 진료 병원':'공휴일 진료 병원',what=k==='night'?'평일 밤 8시 넘어 진료하는':k==='sun'?'일요일에 진료하는':'공휴일에 진료하는';
+  const late=k==='night'&&r.late?` 가장 늦게까지는 ${r.late.name} ${hourText(r.late.close)}.`:'',head=`${z}에서 ${what} 병원 ${N}곳.`;
+  return {...meta([`${z} ${label} ${N}곳`,`${z} ${label}`],[`${head}${late} 과목별로 지금 진료 중인 곳을 찾아보세요.`,`${head}${late} 과목별로 지금 진료 중인 곳 보기.`,`${head}${late}`,`${head} 과목별로 지금 진료 중인 곳을 찾아보세요.`,head]),alternates:{canonical:`/region/${r.id}/${x}`}};}
 export default async function Page({params}:P){
   const v=await view(params);if(!v)notFound();const {r}=v;
   return <div className="page">

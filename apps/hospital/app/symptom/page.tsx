@@ -2,10 +2,11 @@ import type {Metadata} from 'next';
 import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {DEPTS,DEPT_ICON,n,nation,SITE} from '../../lib/data';
+import {meta} from '../../lib/meta';
 
 // 증상별로 '보통 가는 진료과'만 안내(11/30). 진단·추천 문구는 쓰지 않고, 바로가기는 과목별 병원 찾기로.
 const title='어느 과로 가야 할까? 증상별 진료과 찾기';
-export const metadata:Metadata={title,description:'콧물·목 아픔·기침·열·발목 삠·두드러기·눈 충혈·치통·생리통처럼 흔한 증상일 때 보통 가는 진료과와 지금 진료하는 그 과목 병원 바로가기. 위급하면 119, 정확한 판단은 의사에게.',alternates:{canonical:'/symptom'}};
+export const metadata:Metadata={...meta(['증상별 진료과 찾기'],['기침·열·치통·발목 삠처럼 흔한 증상에 맞는 진료과를 알려 드려요. 지금 진료 중인 그 과 병원으로 바로 가 보세요.']),alternates:{canonical:'/symptom'}};
 const ROWS:[string,string[],string][]=[
   ['콧물·코막힘, 목 아픔, 귀 통증',['ent','pediatrics'],'아이는 소아청소년과로도 많이 가요'],
   ['기침·열, 배탈·설사',['internal','pediatrics'],'아이는 소아청소년과로 많이 가요'],

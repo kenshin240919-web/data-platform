@@ -6,11 +6,10 @@ import {n, SITE} from '../../lib/data';
 import {gradeLabel} from '../../lib/grade';
 import {gradeAt, gradeItems} from '../../lib/gradeData';
 import {GradeNear} from './GradeNear';
+import {meta} from '../../lib/meta';
 
 const total = new Set(gradeItems.flatMap(g => g.list.map(h => h.id))).size;
-export const metadata: Metadata = {
-  title: `질환별 1등급 병원 — 건강보험심사평가원 병원평가 (${gradeItems.length}가지)`,
-  description: `건강보험심사평가원 병원평가 1등급 병원을 질환별·지역별로: ${gradeItems.slice(0, 6).map(g => `${g.name} ${n(g.list.length)}곳`).join(', ')} 등 ${gradeItems.length}가지 항목, 병원 ${n(total)}곳.`,
+export const metadata: Metadata = {...meta(['질환별 1등급 병원'], [`수술·입원 병원을 고를 때, 심평원 평가 1등급 병원 ${n(total)}곳을 질환·지역별로. 뇌졸중·암 등 ${gradeItems.length}개 항목을 확인하세요.`, `수술·입원 병원을 고를 때, 심평원 평가 1등급 병원 ${n(total)}곳을 질환·지역별로. 뇌졸중·암 등 ${gradeItems.length}개 항목.`]),
   alternates: {canonical: '/grade'},
 };
 export default function GradeHub() {

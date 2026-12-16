@@ -29,3 +29,7 @@ export const GRADES: Record<string, { slug: string; name: string }> = {
 export const GRADE_PAGES = ['01', '12', '13', '14', '15', '06', '18', '17', '16', '24', '03', '19', '20', '21', '10', '22'];
 /** 이름 + '1등급'(천식은 양호기관만 공개). */
 export const gradeLabel = (code: string) => code === '16' ? '천식 양호기관' : `${GRADES[code].name} 1등급`;
+/** 12/16: 제목·설명용 짧은 이름(검색하는 말) — 급성기뇌졸중→뇌졸중, 만성폐쇄성폐질환(COPD)→COPD, 나머지는 그대로. */
+export const gradeShort = (code: string) => ({'01': '뇌졸중', '17': 'COPD'} as Record<string, string>)[code] ?? GRADES[code].name;
+/** 질환이 아니라 병상·진료 단위 항목(요양병원·중환자실·신생아중환자실·마취) — '치료 병원' 대신 '병원'. */
+export const gradeUnit = (code: string) => ['10', '19', '20', '21'].includes(code);

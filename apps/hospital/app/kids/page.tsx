@@ -4,13 +4,13 @@ import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Connect,genericFor} from '@guidejung/ui/network';
 import {NearNow} from '../_components/NearNow';
 import {closeHm,n,nation,regions,sidos,SITE,updated,zoneOf} from '../../lib/data';
+import {meta} from '../../lib/meta';
 
 // 밤·주말 소아과(11/14 — 독감철 '야간 소아과'·'일요일 소아과' 검색). 주소는 해마다 그대로, 숫자는 매일 빌드 때 summary.json에서.
 const kids=regions.filter(r=>r.depts.pediatrics).map(r=>({r,d:r.depts.pediatrics!}));
 const sum=(k:'night'|'sun'|'hol')=>kids.reduce((a,x)=>a+x.d[k],0);
 const N={all:nation.pediatrics??0,night:sum('night'),sun:sum('sun'),hol:sum('hol')};
-export const metadata:Metadata={title:`밤·주말 소아과 — 야간 ${n(N.night)}곳·일요일 ${n(N.sun)}곳 지금 진료 중인 곳`,
-  description:`전국 소아청소년과 ${n(N.all)}곳 중 평일 저녁 8시 넘어서까지 진료 ${n(N.night)}곳, 일요일 ${n(N.sun)}곳, 공휴일 ${n(N.hol)}곳. 내 주변 지금 진료 중인 소아과와 시군구별 야간·일요일 소아과.`,
+export const metadata:Metadata={...meta(['야간·주말 소아과 찾기'],[`밤이나 주말에 아이가 아플 때, 지금 진료 중인 소아과를 가까운 순으로. 야간 ${n(N.night)}곳·일요일 ${n(N.sun)}곳을 바로 찾아보세요.`,`밤이나 주말에 아이가 아플 때, 지금 진료 중인 소아과를 가까운 순으로. 야간 ${n(N.night)}곳·일요일 ${n(N.sun)}곳.`]),
   alternates:{canonical:'/kids'}};
 export default function Kids(){
   const bySido=sidos.map(s=>{const xs=kids.filter(x=>s.regions.includes(x.r));return {name:s.name,all:xs.reduce((a,x)=>a+x.d.count,0),night:xs.reduce((a,x)=>a+x.d.night,0),sun:xs.reduce((a,x)=>a+x.d.sun,0)};}).filter(s=>s.all);

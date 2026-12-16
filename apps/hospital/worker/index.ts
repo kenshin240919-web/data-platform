@@ -9,6 +9,7 @@ import {actionsHtml} from '../../../packages/ui/src/actions';
 import {blockBot} from '../../../packages/ui/src/bot';
 import {docsHtml,docsOf,joinRoute,type Doc} from './join';
 import {GRADES,GRADE_PAGES} from '../lib/grade';
+import {area,fitted} from '../lib/meta';
 
 interface Env{ASSETS:Fetcher;DB:D1Database;CACHE:KVNamespace;DATA_GO_KR_KEY?:string;ADMIN_TOKEN?:string}
 const json=(d:unknown,status=200,maxAge=60)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, max-age=${maxAge}`,'access-control-allow-origin':'*'}});
@@ -231,8 +232,10 @@ async function detail(id:string,url:URL,env:Env,ctx:ExecutionContext){
   if(h.lat!=null){nearby=(await near(env,h.lat,h.lon!,5,dept,'open',6,h.id)).items;if(!nearby.length)nearby=(await near(env,h.lat,h.lon!,3,dept,null,6,h.id)).items;}
   const docs=await docsOf(env,h.id);
   const bed=h.er&&h.sido?(await bedsOf(env,ctx,h.sido))[h.id]??null:null;
-  const title=`${h.name} 진료 시간·지금 진료 중 | 내근처 병원`;
-  const desc=`${h.region_name} ${h.name}(${[h.div,...[...new Set([dept,...h.depts].filter(Boolean) as string[])].slice(0,3).map(deptLabel)].filter(Boolean).join('·')}). ${ins.desc}. ${weekLine(h)}${h.hours['8']?` · 공휴일 ${hm(h.hours['8'][0])}~${hm(h.hours['8'][1])}`:''}. ${h.tel??''}`.replace(/\s+/g,' ').trim().slice(0,160);
+  // 12/16 사용자 규칙: 제목 30자·설명 80자 안쪽(lib/meta.ts fit) — 넘치면 '{병원명} | 내근처 병원', 설명은 마지막 문장부터 줄임
+  const z=area(h.region_name??''),dl=dept?`(${deptLabel(dept)} 등)`:'';
+  const {title,desc}=fitted([`${h.name} 진료시간`,h.name],[`${z} ${h.name}${dl} 오늘 진료 시간과 요일별·공휴일 진료, 전화번호, 가까운 약국까지 확인하세요.`,
+    `${z} ${h.name}${dl} 오늘·요일별·공휴일 진료 시간과 전화번호를 확인하세요.`,`${z} ${h.name} 오늘·요일별·공휴일 진료 시간과 전화번호를 확인하세요.`,`${h.name} 오늘·요일별·공휴일 진료 시간과 전화번호.`]);
   const canonical=SITE+hospitalPath(h.id);
   const html=(await template(env,url.origin))
     .replace(/<title>[^<]*<\/title>/,`<title>${esc(title)}</title>`)

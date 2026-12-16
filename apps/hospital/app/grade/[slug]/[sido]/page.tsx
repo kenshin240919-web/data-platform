@@ -4,7 +4,8 @@ import {notFound} from 'next/navigation';
 import {Faq, breadcrumbLd, JsonLd} from '@guidejung/ui/seo';
 import {Connect, genericFor} from '@guidejung/ui/network';
 import {n, SITE, zoneOf} from '../../../../lib/data';
-import {gradeLabel} from '../../../../lib/grade';
+import {gradeLabel, gradeShort} from '../../../../lib/grade';
+import {meta} from '../../../../lib/meta';
 import {bySido, divCounts, gradeAt, gradeItem, gradeItems, type GH} from '../../../../lib/gradeData';
 import {GradeList} from '../../GradeList';
 
@@ -15,9 +16,9 @@ const word = (code: string) => code === '16' ? '양호기관' : '1등급';
 const find = async (params: P['params']) => {const {slug, sido} = await params; const g = gradeItem(slug); const s = g && bySido(g.list).find(x => x.code === sido); return g && s ? {g, s} : null;};
 export async function generateMetadata({params}: P): Promise<Metadata> {
   const x = await find(params); if (!x) return {};
-  const {g, s} = x;
-  return {title: `${s.name} ${gradeLabel(g.code)} 병원 ${n(s.list.length)}곳`,
-    description: `건강보험심사평가원 ${g.name} 병원평가 ${word(g.code)} ${s.name} ${n(s.list.length)}곳: ${s.list.slice(0, 5).map(h => h.name).join(', ')}${s.list.length > 5 ? ' 등' : ''}. 시군구별 목록.`,
+  const {g, s} = x, S = gradeShort(g.code), N = n(s.list.length), names = s.list.map(h => h.name);
+  const head = (k: number) => `${s.name}에서 ${S} 1등급 병원을 찾을 때, 심평원 평가 ${N}곳: ${names.slice(0, k).join(', ')}${s.list.length > k ? ' 등' : ''}.`;
+  return {...meta([`${s.name} ${S} 1등급 병원 ${N}곳`, `${s.name} ${S} 1등급 병원`], [`${head(2)} 시군구별 목록을 보세요.`, head(2), `${head(1)} 시군구별 목록을 보세요.`, head(1)]),
     alternates: {canonical: `/grade/${g.slug}/${s.code}`}};
 }
 export default async function GradeSido({params}: P) {

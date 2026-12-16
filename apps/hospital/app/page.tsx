@@ -5,8 +5,9 @@ import {Connect,genericFor} from '@guidejung/ui/network';
 import {NearNow} from './_components/NearNow';
 import {cond,DEPTS,DEPT_ICON,erCount,MAIN_DEPTS,n,nation,regions,sidos,SITE,status,updated} from '../lib/data';
 import {FavList} from '@guidejung/ui/favlist';
+import {meta} from '../lib/meta';
 
-export const metadata:Metadata={alternates:{canonical:'/'}};
+export const metadata:Metadata={...meta(['지금 진료하는 병원 찾기'],['아플 때 지금 문 연 병원을 내 주변 가까운 순으로. 야간·주말 진료와 응급실 남은 병상까지 공식 자료로 바로 확인하세요.']),alternates:{canonical:'/'}};
 // 첫 화면 상황 입구(11/3 — 네이버 검색으로 첫 화면에 들어온 분이 바로 누를 곳). 진단·추천 문구 없이 '어디서 찾는지'만.
 const SITU:[string,string,string,string,string][]=[
   ['🧒','밤·주말 소아과','지금 진료 중·야간·일요일 소아청소년과','/kids','kids'],

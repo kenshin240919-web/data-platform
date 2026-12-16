@@ -5,7 +5,8 @@ import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {ErList} from '../_components/ErList';
 import {ErOpen} from '../_components/ErOpen';
 import {erCount,n,regions,sidos,SITE} from '../../lib/data';
-export const metadata:Metadata={title:'응급실 · 내 주변 응급실과 실시간 남은 병상',description:`전국 응급실 ${n(erCount)}곳. 내 주변 가까운 응급실과 국립중앙의료원이 알려 주는 실시간 응급실 남은 병상을 확인하세요.`,alternates:{canonical:'/er'}};
+import {meta} from '../../lib/meta';
+export const metadata:Metadata={...meta(['내 주변 응급실 남은 병상'],[`급할 때 가까운 응급실과 실시간 남은 병상을 한눈에. 전국 응급실 ${n(erCount)}곳을 보여 드려요. 출발 전 전화로 꼭 확인하세요.`,`급할 때 가까운 응급실과 실시간 남은 병상을 한눈에. 전국 응급실 ${n(erCount)}곳, 출발 전 전화 확인.`]),alternates:{canonical:'/er'}};
 export default function Er(){
   return <div className="page">
     <nav className="crumbs"><Link href="/">홈</Link> › 응급실</nav>

@@ -5,13 +5,15 @@ import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Connect,linksNear} from '@guidejung/ui/network';
 import {LiveList} from '../../_components/LiveList';
 import {closeHm,CONDITIONS,COND_KEY,deptSearch,DEPT_ICON,hospitalPath,MIN_DEPT,n,region,regions,SITE,updated,zoneOf} from '../../../lib/data';
+import {area,hourText,meta} from '../../../lib/meta';
 
 export const dynamicParams=false;
 export function generateStaticParams(){return regions.map(r=>({code:r.id}));}
 type P={params:Promise<{code:string}>};
 export async function generateMetadata({params}:P):Promise<Metadata>{
   const r=region((await params).code);if(!r)return {};
-  return {title:`${r.name} 병원 ${n(r.count)}곳 · 지금 진료 중·야간·주말`,description:`${r.name} 병·의원 ${n(r.count)}곳: 소아청소년과 ${n(r.depts.pediatrics?.count??0)}곳, 야간 진료 ${n(r.cond.night)}곳, 일요일 ${n(r.cond.sun)}곳, 공휴일 ${n(r.cond.hol)}곳, 응급실 ${n(r.er.length)}곳.`,alternates:{canonical:`/region/${r.id}`}};
+  const z=area(r.name),N=n(r.count),tail=`병·의원 ${N}곳 중 야간 ${n(r.cond.night)}곳·일요일 ${n(r.cond.sun)}곳·응급실 ${n(r.er.length)}곳`;
+  return {...meta([`${z} 병원 ${N}곳·야간 진료`,`${z} 병원 ${N}곳`,`${z} 병원`],[`${z}에서 지금 진료하는 병원을 찾을 때. ${tail}을 과목별로 보세요.`,`${z}에서 지금 진료하는 병원을 찾을 때. ${tail}.`,`${z} ${tail}.`]),alternates:{canonical:`/region/${r.id}`}};
 }
 export default async function RegionPage({params}:P){
   const r=region((await params).code);if(!r)notFound();

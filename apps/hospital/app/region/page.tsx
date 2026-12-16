@@ -2,7 +2,8 @@ import type {Metadata} from 'next';
 import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {n,regions,sidos,SITE,status,updated,zoneOf} from '../../lib/data';
-export const metadata:Metadata={title:'지역별 병원 · 시군구 과목별·야간·주말 진료',description:`전국 ${regions.length}개 시군구 병·의원 ${n(status.count)}곳. 지역을 골라 과목별 병원과 야간·일요일·공휴일 진료 병원을 보세요.`,alternates:{canonical:'/region'}};
+import {meta} from '../../lib/meta';
+export const metadata:Metadata={...meta(['시군구별 병원·야간 진료','시군구별 병원'],[`우리 동네 병원을 찾을 때, ${regions.length}개 시군구 병·의원 ${n(status.count)}곳을 과목·야간·주말 진료로 나눠 보여 드려요. 지역을 골라 보세요.`,`우리 동네 병원을 찾을 때, ${regions.length}개 시군구 병·의원 ${n(status.count)}곳을 과목·야간·주말 진료로 나눠 보여 드려요.`]),alternates:{canonical:'/region'}};
 export default function Regions(){
   const top=[...sidos].sort((a,b)=>b.count-a.count);
   return <div className="page">

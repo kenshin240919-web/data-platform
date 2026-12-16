@@ -4,7 +4,8 @@ import {notFound} from 'next/navigation';
 import {Faq, breadcrumbLd, JsonLd} from '@guidejung/ui/seo';
 import {Connect, genericFor} from '@guidejung/ui/network';
 import {n, SITE} from '../../../lib/data';
-import {gradeLabel} from '../../../lib/grade';
+import {gradeLabel, gradeShort, gradeUnit} from '../../../lib/grade';
+import {meta} from '../../../lib/meta';
 import {bySido, divCounts, gradeAt, gradeItem, gradeItems} from '../../../lib/gradeData';
 import {GradeList} from '../GradeList';
 import {GradeNear} from '../GradeNear';
@@ -16,9 +17,8 @@ const SHOW = 8;  // 시도마다 먼저 보여 줄 수(큰 병원 먼저), 나�
 const word = (code: string) => code === '16' ? '양호기관' : '1등급';
 export async function generateMetadata({params}: P): Promise<Metadata> {
   const g = gradeItem((await params).slug); if (!g) return {};
-  const ss = bySido(g.list).sort((a, b) => b.list.length - a.list.length);
-  return {title: `${gradeLabel(g.code)} 병원 전국 ${n(g.list.length)}곳 — 지역별 목록`,
-    description: `건강보험심사평가원 ${g.name} 병원평가 ${word(g.code)} 전국 ${n(g.list.length)}곳: ${ss.slice(0, 5).map(s => `${s.name} ${n(s.list.length)}곳`).join(', ')}. 시도·시군구별 병원 목록과 진료 시간.`,
+  const S = gradeShort(g.code), N = n(g.list.length), head = `${S} ${gradeUnit(g.code) ? '' : '치료 '}병원을 고를 때, 심평원 평가 1등급 전국 ${N}곳을 시도·시군구별로.`;
+  return {...meta([`${S} 1등급 병원 ${N}곳`, `${S} 1등급 병원`], [`${head} 진료 시간과 가까운 병원도 함께 보세요.`, `${head} 진료 시간도 함께 보세요.`, head]),
     alternates: {canonical: `/grade/${g.slug}`}};
 }
 export default async function GradePage({params}: P) {

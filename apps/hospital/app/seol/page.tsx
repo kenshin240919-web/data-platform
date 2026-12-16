@@ -3,12 +3,12 @@ import Link from '@guidejung/ui/link';
 import {Faq,breadcrumbLd,JsonLd} from '@guidejung/ui/seo';
 import {Connect,genericFor} from '@guidejung/ui/network';
 import {cond,n,regions,sidos,SITE,updated} from '../../lib/data';
+import {meta} from '../../lib/meta';
 
 // 설 연휴 문 여는 병원(11/14 — 주소 /seol은 해마다 그대로, 날짜·안내만 바꿈).
 // 지금은 평소 '공휴일 진료 시간'을 등록한 병원 기준. 1월에 국립중앙의료원 명절 비상진료기관(HolidyEmgncClnicInsttInfoInqireService)이 나오면 그 명단으로 바꿀 것.
 const SEOL={year:2027,days:'2월 6일(토)~9일(화)',from:'2027-02-06'};
-export const metadata:Metadata={title:`${SEOL.year} 설 연휴 문 여는 병원 — ${SEOL.days} 지역별 진료하는 병원`,
-  description:`${SEOL.year}년 설 연휴(${SEOL.days})에 문 여는 병원 찾기. 공휴일 진료 시간을 등록한 병·의원 전국 ${n(cond.hol)}곳을 시군구별로, 연휴 직전 발표되는 명절 비상진료기관 명단은 나오는 대로 반영합니다.`,
+export const metadata:Metadata={...meta([`${SEOL.year} 설 연휴 문 여는 병원`],[`설 연휴(2월 6~9일)에 아플 때, 공휴일 진료 병원 ${n(cond.hol)}곳을 시군구별로. 비상진료기관도 발표되면 바로 반영해요.`,`설 연휴(2월 6~9일)에 아플 때, 공휴일 진료 병원 ${n(cond.hol)}곳을 시군구별로. 비상진료기관도 곧 반영.`]),
   alternates:{canonical:'/seol'}};
 export default function Seol(){
   const top=[...regions].filter(r=>r.cond.hol).sort((a,b)=>b.cond.hol-a.cond.hol);
