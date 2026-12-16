@@ -233,7 +233,8 @@ async function detail(id:string,url:URL,env:Env,ctx:ExecutionContext){
   const docs=await docsOf(env,h.id);
   const bed=h.er&&h.sido?(await bedsOf(env,ctx,h.sido))[h.id]??null:null;
   // 12/16 사용자 규칙: 제목 30자·설명 80자 안쪽(lib/meta.ts fit) — 넘치면 '{병원명} | 내근처 병원', 설명은 마지막 문장부터 줄임
-  const md=h.dept??h.depts[0]??null,z=area(h.region_name??''),dl=md?`(${deptLabel(md)} 등)`:'';  // 이름에 과목이 없으면 신고한 첫 과목(내과 포함)
+  // 대표 과목: 이름에 든 과목이면 그대로, 아니면 내과(있으면) — 큰 병원은 데이터 dept가 알파벳 첫 과목(피부과)이라
+  const md=h.dept&&h.name.includes(deptLabel(h.dept).replace(/과$/,''))?h.dept:h.depts.includes('internal')?'internal':h.dept??h.depts[0]??null,z=area(h.region_name??''),dl=md?`(${deptLabel(md)} 등)`:'';
   const {title,desc}=fitted([`${h.name} 진료시간`,h.name],[`${z} ${h.name}${dl} 오늘 진료 시간과 요일별·공휴일 진료, 전화번호, 가까운 약국까지 확인하세요.`,
     `${z} ${h.name}${dl} 오늘·요일별·공휴일 진료 시간과 전화번호를 확인하세요.`,`${z} ${h.name} 오늘·요일별·공휴일 진료 시간과 전화번호를 확인하세요.`,`${h.name} 오늘·요일별·공휴일 진료 시간과 전화번호.`]);
   const canonical=SITE+hospitalPath(h.id);
