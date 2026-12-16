@@ -42,6 +42,10 @@ BINGBOT = ('157.55.39.0/24 207.46.13.0/24 40.77.167.0/24 13.66.139.0/24 13.66.14
 # 확인된 로봇 목록에 없는 AI 검색·우리 수집기 이름(B·C에서만 뺌, A 대역의 사칭은 그대로 차단)
 NAMES = ['perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azureai-searchbot', 'guidejung']
 
+# 병원 반복 방문 사람 확인(12/16 사용자 승인): 병원 Worker가 한 IP의 10분 20쪽 넘는 방문을 ?gj_chk=1로 보내면 gj-B가 사람 확인
+# (apps/hospital/worker/index.ts pageBurst — 무료 요금제 속도 제한은 1개·10초·사이트 조건 불가라 Worker에서 셈). 확인된 로봇·네이버·카카오는 gj-S가 먼저 통과.
+CHK = 'http.host eq "hospital.guidejung.com" and http.request.uri.query contains "gj_chk=1"'
+
 # 규칙 D(한국 밖 HTML 사람 확인): 12/3 사용자 승인으로 켬. 구글(15169)은 애드센스 심사 직원(mokka.corp.google.com)·플레이 점검이 와서 뺀다.
 ENABLE_D = True
 
@@ -58,8 +62,8 @@ RULES = [
     {'ref': 'gj_skip2', 'description': 'gj-S2 AI 검색·우리 수집기 이름 통과', 'action': 'skip',
      'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']},
      'expression': ' or '.join(f'lower(http.user_agent) contains "{n}"' for n in NAMES)},
-    {'ref': 'gj_b', 'description': 'gj-B 서버 임대 업체 사람 확인', 'action': 'managed_challenge',
-     'expression': f'{asns(B)} and not starts_with({PATH}, "/api/") and not starts_with({PATH}, "/admin/")'},
+    {'ref': 'gj_b', 'description': 'gj-B 서버 임대 업체·병원 반복 방문 사람 확인', 'action': 'managed_challenge',
+     'expression': f'({asns(B)} and not starts_with({PATH}, "/api/") and not starts_with({PATH}, "/admin/")) or ({CHK})'},
 ] + ([{'ref': 'gj_d', 'description': 'gj-D 한국 밖 HTML 사람 확인', 'action': 'managed_challenge',
         'expression': f'ip.src.country ne "KR" and ip.src.asnum ne 15169 and not {PATH} contains "." and not starts_with({PATH}, "/api/") '
                       f'and not starts_with({PATH}, "/admin/") and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/cdn-cgi/")'}] if ENABLE_D else [])

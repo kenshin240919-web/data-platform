@@ -37,7 +37,8 @@ export function NearNow({initialDept=''}:{initialDept?:string}={}){
       <p className={`hp-answer ${first?'open':'closed'}`}><span className="hp-dot" aria-hidden="true"></span>{first?<>📍 {pos?.precise?'내 주변':'접속 위치 주변'} {radius}km 안 <b>지금 진료 중 {label} {open.length.toLocaleString('ko-KR')}곳</b> · 가장 가까운 곳 <a href={hospitalPath(first.id)}><b>{first.name}</b></a> {first.km!=null&&km(first.km)} ({statusOf(first,now).label}){exact}</>
         :<>📍 {radius}km 안에 지금 진료 중인 {label}이 없어요. 아래에서 진료 시간을 확인하거나 응급실을 이용하세요.</>}</p>
       {late[0]&&late[0].c>now.min+60&&<p className="hp-late">🌙 오늘 가장 늦게까지 <a href={hospitalPath(late[0].p.id)}><b>{late[0].p.name}</b></a> <b className="hp-late-t">{hmMin(late[0].c)}까지</b>{late[0].p.km!=null&&<> · {km(late[0].p.km)}</>}{after8>1&&<span className="muted"> · 저녁 8시 넘어서까지 {after8.toLocaleString('ko-KR')}곳</span>}</p>}
-      <StatusList items={items} initial={first?'open':'all'} sortOpen={false} limit={10} ad={1}/>
+      {/* 12/16: 애드센스 무효 트래픽 게재 제한(12/14) — 12/13~14 클릭이 첫 화면에 몰려 목록 사이 광고 칸(앞 1곳 뒤)을 잠시 뺌. 되살리려면 ad={1} */}
+      <StatusList items={items} initial={first?'open':'all'} sortOpen={false} limit={10}/>
       {!askTop&&ask}
       {/* 11/14: 내 동네 지역 페이지로 바로 — 과목을 골랐으면 그 과목, 아니면 소아과·야간·일요일(GA hp_chip) */}
       {area&&<div className="hp-area"><a href={`/region/${area.code}`} data-ev="hp_chip_area">📍 <b>{area.name.split(' ').slice(-1)[0]}</b> 병원 전체</a>

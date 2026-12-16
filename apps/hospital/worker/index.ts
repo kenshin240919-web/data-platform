@@ -278,9 +278,30 @@ async function edge(req:Request,ctx:{waitUntil:(p:Promise<unknown>)=>void}|undef
   return res;
 }
 
+// 12/16: 애드센스 무효 트래픽 게재 제한(12/14) — 12/12~14 SKB 한 IP가 7시간에 병원 75쪽(1분에 1쪽 남짓)을 열었는데,
+// 무료 요금제 속도 제한 규칙은 1개(gj-C가 씀)·10초 기간·사이트 이름 조건 불가라 못 잡음. 그래서 여기서 IP별 10분 쪽수를 세고(데이터센터 캐시,
+// IP는 10분 뒤 사라짐), 넘으면 ?gj_chk=1 주소로 보냄 → Cloudflare 규칙 gj-B(scripts/cf-waf.py CHK)가 그 주소에 사람 확인.
+// 확인을 통과하면(cf_clearance 쿠키) 더 세지 않음. 구글·MS·네이버·카카오와 로봇 이름은 세지 않음. 사람은 10분에 20쪽을 넘기 어려움.
+// ponytail: 10분 고정 구간·데이터센터별 근사 개수 — 정확히 세야 하면 Durable Object.
+const BURST_MAX=20,BURST_MIN=10,BURST_SKIP_ASN=new Set([15169,8075,23576,7625,38099]);
+async function pageBurst(req:Request,ctx:ExecutionContext):Promise<Response|null>{
+  if(req.method!=='GET')return null;
+  const url=new URL(req.url),path=url.pathname;
+  if(path.includes('.')||path.startsWith('/api/')||path.startsWith('/_next/')||url.searchParams.has('gj_chk'))return null;
+  if(/(?:^|;\s*)cf_clearance=/.test(req.headers.get('cookie')??''))return null;
+  if(BURST_SKIP_ASN.has(Number((req as any).cf?.asn))||/bot|crawl|spider|slurp|Yeti|Daum/i.test(req.headers.get('user-agent')??''))return null;
+  const ip=req.headers.get('cf-connecting-ip');if(!ip)return null;
+  const key=new Request(`https://${url.host}/__gj_burst/${encodeURIComponent(ip)}/${Math.floor(Date.now()/(BURST_MIN*60e3))}`);
+  const hit=await caches.default.match(key);const n=(hit?Number(await hit.text())||0:0)+1;
+  ctx.waitUntil(caches.default.put(key,new Response(String(n),{headers:{'cache-control':`max-age=${BURST_MIN*60}`}})));
+  if(n<=BURST_MAX)return null;
+  url.searchParams.set('gj_chk','1');
+  return new Response(null,{status:302,headers:{location:url.toString(),'cache-control':'no-store'}});
+}
 export default {
   async fetch(req:Request,env:Env,ctx:ExecutionContext):Promise<Response>{
     const bot=blockBot(req);if(bot)return bot;
+    const burst=await pageBurst(req,ctx).catch(()=>null);if(burst)return burst;
     const url=new URL(req.url),p=url.searchParams;
     try{
       if(url.pathname==='/api/fav'){const ids=[...new Set((p.get('ids')??'').split(','))].filter(x=>/^[0-9A-Za-z-]{2,40}$/.test(x)).slice(0,20);const now=kstNow();
