@@ -7,7 +7,7 @@ import {AD_FILL,withMidAd} from '../../../packages/ui/src/adsense';
 import raw from '../data/centers.json';
 import weatherRegions from '../../weather/data/regions.json';
 import {brand} from '../lib/brands';
-import {centerPath,distKm,esc,eun,hoursLine,KIND_LABEL,KINDS,km,kstNow,mapUrl,n,openNow,REPAIR_INFO,SITE,slim,years,type Center,type Kind,type KindStats} from '../lib/fmt';
+import {centerPath,distKm,esc,eun,hoursLine,KIND_LABEL,KINDS,km,kstNow,mapUrl,n,openNow,REPAIR_INFO,roadOf,SITE,slim,years,type Center,type Kind,type KindStats} from '../lib/fmt';
 import {actionsHtml} from '../../../packages/ui/src/actions';
 import {blockBot} from '../../../packages/ui/src/bot';
 
@@ -15,6 +15,9 @@ interface Env{ASSETS:Fetcher;KAKAO_REST_KEY?:string}
 type Data={status:{updated_at:string;count:number};stats?:Record<string,Partial<Record<Kind,KindStats>>>;items:Center[]};
 let parsed:Data|null=null,byId:Map<string,Center>|null=null;
 const data=()=>parsed??=(typeof raw==='string'?JSON.parse(raw):raw) as Data;
+/** 같은 지역·이름·종류·주소로 두 번 등록된 곳(약 1,300묶음)은 먼저 나온 곳을 대표로 — canonical·사이트맵을 하나로 모음. */
+const road=(p:Center)=>roadOf(p)||(p.addr??p.jibun??p.id);
+const mainId=(p:Center)=>data().items.find(x=>x.name===p.name&&x.kind===p.kind&&x.region===p.region&&road(x)===road(p))!.id;
 const get=(id:string)=>(byId??=new Map(data().items.map(p=>[p.id,p]))).get(id);
 const json=(d:unknown,status=200,maxAge=60)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, max-age=${maxAge}`,'access-control-allow-origin':'*'}});
 const num=(v:string|null)=>v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -160,17 +163,19 @@ ${ldTag(ld)}${ldTag(crumbs)}${ldTag(faqLd)}`;
 }
 
 async function detail(p:Center,url:URL,env:Env,ctx:ExecutionContext){
-  const key=new Request(`${url.origin}/center/${p.id}?b=${Math.floor(Date.now()/600e3)}&v=${encodeURIComponent(data().status.updated_at)}&t=2`);
+  const key=new Request(`${url.origin}/center/${p.id}?b=${Math.floor(Date.now()/600e3)}&v=${encodeURIComponent(data().status.updated_at)}&t=3`);
   const hit=await caches.default.match(key);if(hit)return hit;
   const at=(k:Kind,r:number,lim:number)=>p.lat!=null?near(p.lat,p.lon!,r,lim,[k],p.id).items:[];
   const groups:[string,(Center&{km:number})[]][]=p.kind==='inspect'?[['근처 다른 검사소',at('inspect',20,4)],['근처 정비소',at('repair',2,6)]]
     :p.kind==='wash'?[['근처 다른 세차장',at('wash',3,6)],['근처 정비소',at('repair',2,4)]]
     :[[p.kind==='repair'?'근처 다른 정비소':'근처 정비소',at('repair',2,6)],['가까운 자동차 검사소',at('inspect',20,3)],['근처 세차장',at('wash',3,3)]];
   const K=KINDS[p.kind];
-  const title=`${p.name} ${p.kind==='repair'?'정비소':K.label} 위치·전화·영업 시간 | 내근처 서비스센터`;
+  // 12/24: 이름만 넣으면 다른 지역의 같은 이름 업체와 제목이 겹침(13,845쪽) → 시군구·도로명까지
+  const title=`${p.name} (${[p.region_name,roadOf(p)].filter(Boolean).join(' ')}) ${p.kind==='repair'?'정비소':K.label} 전화·영업 시간 | 내근처 서비스센터`;
   const I=insight(p);
-  const desc=`${p.region_name} ${p.name}(${[K.title,p.sub].filter(Boolean).join(' · ')})${I.desc.length?` · ${I.desc.join(' · ')}`:''}: ${p.addr??p.jibun??''} ${p.tel??''}`.replace(/\s+/g,' ').trim().slice(0,160);
-  const canonical=SITE+centerPath(p.id);
+  // 주소·전화를 앞에, 비교 문장은 80자 안에 들어가는 만큼만(중간에서 잘리지 않게)
+  const desc=I.desc.reduce((s,x)=>s.length+x.length+3<=80?`${s} · ${x}`:s,`${p.name}(${p.sub??K.title}) ${p.addr??p.jibun??p.region_name}${p.tel?` ☎ ${p.tel}`:''}`.replace(/\s+/g,' ').trim());
+  const canonical=SITE+centerPath(mainId(p));
   const html=(await template(env,url.origin))
     .replace(/<title>[^<]*<\/title>/,`<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\/?>/,`<meta name="description" content="${esc(desc)}"/>`)
@@ -186,7 +191,10 @@ async function detail(p:Center,url:URL,env:Env,ctx:ExecutionContext){
 
 const xml=(body:string)=>new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${body}\n`,{headers:{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=3600'}});
 function sitemap(path:string){
-  const items=data().items.filter(p=>(p.stage??1)<=SITEMAP_STAGE),pages=Math.ceil(items.length/PER_SITEMAP);
+  // 두 번 등록된 곳은 대표 하나만, 둘 중 하나라도 지금 단계면 넣음
+  const first=new Map<string,Center>(),ok=new Set<string>();
+  for(const p of data().items){const k=`${p.name}|${p.kind}|${p.region}|${road(p)}`;if(!first.has(k))first.set(k,p);if((p.stage??1)<=SITEMAP_STAGE)ok.add(k);}
+  const items=[...first].filter(([k])=>ok.has(k)).map(([,p])=>p),pages=Math.ceil(items.length/PER_SITEMAP);
   if(path==='/sitemap.xml')return xml(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${SITE}/sitemap-pages.xml</loc></sitemap>${Array.from({length:pages},(_,i)=>`<sitemap><loc>${SITE}/sitemap-centers-${i+1}.xml</loc></sitemap>`).join('')}</sitemapindex>`);
   const m=path.match(/^\/sitemap-centers-(\d+)\.xml$/);const i=m?+m[1]-1:-1;
   if(i<0||i>=pages)return null;

@@ -68,3 +68,5 @@ export const fineFor=(daysLate:number)=>daysLate<=0?0:daysLate<=30?40000:Math.mi
 export const slim=(p:Center)=>({id:p.id,kind:p.kind,name:p.name,sub:p.sub,addr:p.addr??p.jibun,tel:p.tel,lat:p.lat,lon:p.lon,hours:p.hours,tags:p.tags,since:p.since});
 export type Slim=ReturnType<typeof slim>&{km?:number};
 export const COND_MIN=3;
+/** 주소에서 '발안로 1193'·'신영동 16'처럼 도로명(동)+번호만. 페이지 제목을 서로 다르게 하는 데 씀. */
+export const roadOf=(p:{addr?:string|null;jibun?:string|null})=>(p.addr??p.jibun??'').replace(/\(.*|,.*/g,'').match(/\S+(?:로|길|동|읍|면|리|가)(?:\d+[가-힣]*길)? ?(?:산 ?)?\d[\d-]*/)?.[0]??'';
