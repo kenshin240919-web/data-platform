@@ -3,7 +3,7 @@ name: WP auto guard
 on:
   workflow_dispatch:
     inputs:
-      action: {type: choice, options: [status, upload, deploy, rollback], default: status}
+      action: {type: choice, options: [status, upload, activate, deploy, rollback], default: status}
       version: {description: 'rollback·이미 올린 판을 적용할 때 판 id', default: ''}
 permissions:
   contents: read
