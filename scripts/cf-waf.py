@@ -31,7 +31,9 @@ KR = [7625, 38099, 23576]
 # 한국 밖에서만 막는 위장 UA(그대로 일치) — 12/8 아이폰 Safari 26.6.3: 24시간 한국 밖 4,981요청·1,652 IP·490개 통신사, 한국 안 0건, 화면 파일 0(HTML·favicon만), gj-D 확인을 자동으로 풂
 BAD_UA = ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.3 Mobile/15E148 Safari/604.1',
           # 12/24 리눅스 파이어폭스 151: 96시간 한국 밖 712요청·5 IP(모두 PCCW AS3491 싱가포르, benefit만, 15분에 601쪽), 한국 안 0건, 화면 파일 0, gj-D 확인을 풂
-          'Mozilla/5.0 (X11; Linux x86_64; rv:151.0) Gecko/20100101 Firefox/151.0']
+          'Mozilla/5.0 (X11; Linux x86_64; rv:151.0) Gecko/20100101 Firefox/151.0',
+          # 12/24 리눅스 크롬 152(사용자 승인): 72시간 한국 밖 790요청·213 IP, 한국 안 0건 — 12/23 04:15 아마존 AS14618 IP 1개가 gj-B 확인을 풀고 guidejung.com 31쪽(590요청), 나머지는 원래 403
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36']
 # 나라와 상관없이 막는 자동 브라우저(12/13 사용자 승인) — 12/10~12 국내 SKB에서 Windows·Mac HeadlessChrome/158, Pixel 7 Chrome/142로 여행·auto·병원 시험.
 # 네이버(23576)의 HeadlessChrome/156은 앞의 gj-S에서 먼저 통과한다.
 AUTO = ('http.user_agent contains "HeadlessChrome" or http.user_agent eq "Mozilla/5.0 (Linux; Android 13; Pixel 7) '

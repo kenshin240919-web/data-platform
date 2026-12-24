@@ -29,6 +29,7 @@ jobs:
             t / "Mozilla/5.0 (compatible; guidejung-check/1.0)" 수집기
             t / "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot" ChatGPT-User
             t / "Mozilla/5.0 (X11; Linux x86_64; rv:151.0) Gecko/20100101 Firefox/151.0" "파이어폭스151(차단 403, 사람 확인 표시 없음)"
+            t / "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36" "크롬152(차단 403, 사람 확인 표시 없음)"
             t /ads.txt "curl/8" ads.txt
             t /robots.txt "curl/8" robots.txt
             t /sitemap.xml "curl/8" sitemap
