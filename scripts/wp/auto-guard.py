@@ -11,6 +11,7 @@ import os
 import pathlib
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -55,22 +56,26 @@ def traffic(minutes=20):
     """실제 사이트를 열지 않고 확인: auto HTML 요청의 상태 코드를 분 단위로(Cloudflare 기록)"""
     now = datetime.datetime.now(datetime.timezone.utc)
     z = call('https://api.cloudflare.com/client/v4/zones?name=guidejung.com')[0]['id']
-    q = """query($z:String!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){httpRequestsAdaptiveGroups(limit:500,orderBy:[datetimeMinute_ASC],
-      filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:"auto.guidejung.com",requestSource:"eyeball"}){count dimensions{datetimeMinute edgeResponseStatus edgeResponseContentTypeName}}}}}"""
+    q = """query($z:String!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){httpRequestsAdaptiveGroups(limit:2000,orderBy:[datetimeMinute_ASC],
+      filter:{datetime_geq:$a,datetime_lt:$b,clientRequestHTTPHost:"auto.guidejung.com",requestSource:"eyeball"}){count dimensions{datetimeMinute edgeResponseStatus edgeResponseContentTypeName clientRequestPath}}}}}"""
     f = lambda t: t.strftime('%Y-%m-%dT%H:%M:%SZ')  # noqa: E731
     req = urllib.request.Request('https://api.cloudflare.com/client/v4/graphql', headers={**AUTH, 'Content-Type': 'application/json'}, data=json.dumps(
         {'query': q, 'variables': {'z': z, 'a': f(now - datetime.timedelta(minutes=minutes)), 'b': f(now)}}).encode())
     r = json.load(urllib.request.urlopen(req, timeout=60))
     if r.get('errors'):
         return print('기록 읽기 오류', r['errors'])
-    m = {}
+    m, miss = {}, {}
     for g in r['data']['viewer']['zones'][0]['httpRequestsAdaptiveGroups']:
         d = g['dimensions']
         k = f"{d['edgeResponseContentTypeName']} {d['edgeResponseStatus']}"
         t = m.setdefault(d['datetimeMinute'][11:16], {})
         t[k] = t.get(k, 0) + g['count']
+        if d['edgeResponseStatus'] >= 404:
+            miss[(d['datetimeMinute'][11:16], d['edgeResponseStatus'], urllib.parse.unquote(d['clientRequestPath'])[:80])] = g['count']
     for t in sorted(m):
         print('  UTC', t, m[t])
+    for k, n in sorted(miss.items())[-40:]:
+        print('  UTC', *k, n)
 
 
 def upload(settings):
