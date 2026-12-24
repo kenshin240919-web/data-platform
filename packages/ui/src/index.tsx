@@ -85,7 +85,7 @@ async function listing(service:Service,segments:string[]){
     [`${region.name}에서 열리는 축제·행사는 무엇인가요?`,fest.length?`진행 중이거나 열릴 예정인 행사로 ${fest.join(', ')} 등이 있습니다. 이번 주말 행사는 이번 주말 목록에서 확인하세요.`:`${region.name}의 축제·행사는 위 목록의 축제 카드에서, 이번 주말에 열리는 행사는 이번 주말 행사 목록에서 확인할 수 있습니다.`],
     [`${region.name} 여행 정보는 믿을 수 있나요?`,'한국관광공사 TourAPI 공식 관광정보를 6시간마다 자동으로 받아 갱신합니다. 운영시간·요금은 바뀔 수 있으니 방문 전 공식 안내를 확인하세요.']]:[];
   const crumbs=region?breadcrumbLd([['내근처 여행',origin('trip')+'/'],['지역별 여행',origin('trip')+'/region'],[region.name,`${origin('trip')}/region/${region.id}`]]):null;
-  return <><Suspense fallback={fallback}><Listing fixed={fixed} regions={regions.items} title={title} defaults={defaults} kinds={kinds.length>2?kinds:[]}/></Suspense><Connect title={region?`${region.name} 여행 전에 확인하세요`:'함께 보면 좋은 정보'} items={links}/>{region&&<Faq title={`${region.name} 여행 자주 묻는 질문`} items={faq}/>}{crumbs&&<JsonLd data={crumbs}/>}{listFaq.length>0&&<Faq items={listFaq}/>}{listCrumbs&&<JsonLd data={listCrumbs}/>}</>;
+  return <>{route==='kids'&&service==='trip'&&<a className="rh-more rh-top" href="/rurihari" data-ev="kids_rurihari">🏡 아이랑 묵기 좋은 숙소 모음 — 키즈풀빌라·키즈펜션 ›</a>}<Suspense fallback={fallback}><Listing fixed={fixed} regions={regions.items} title={title} defaults={defaults} kinds={kinds.length>2?kinds:[]}/></Suspense><Connect title={region?`${region.name} 여행 전에 확인하세요`:'함께 보면 좋은 정보'} items={links}/>{region&&<Faq title={`${region.name} 여행 자주 묻는 질문`} items={faq}/>}{crumbs&&<JsonLd data={crumbs}/>}{listFaq.length>0&&<Faq items={listFaq}/>}{listCrumbs&&<JsonLd data={listCrumbs}/>}</>;
 }
 
 async function detail(service:Service,segments:string[]){

@@ -1,4 +1,5 @@
 import {Page,pageMetadata,staticSegments} from '@guidejung/ui';
+import '../trip.css';
 // Static export: every page is listed here and built ahead of time.
 export const dynamicParams=false;
 export async function generateStaticParams(){return (await staticSegments()).map(segments=>({segments}));}
