@@ -1,0 +1,22 @@
+name: WP auto guard
+# auto.guidejung.com Worker 코드(scripts/wp/ads-guard.js)만 교체 — 글 파일은 그대로(다른 PC가 매일 새벽 올림). 수동만, 적용 전 사용자 승인(12/24)
+on:
+  workflow_dispatch:
+    inputs:
+      action: {type: choice, options: [status, upload, deploy, rollback], default: status}
+      version: {description: 'rollback·이미 올린 판을 적용할 때 판 id', default: ''}
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: scripts/wp}
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.version }}
+        run: python3 scripts/wp/auto-guard.py
