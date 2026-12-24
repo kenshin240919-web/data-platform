@@ -18,7 +18,7 @@ P = lambda s: datetime.fromisoformat(s).replace(tzinfo=KST)  # noqa: E731
 START, END, CUT = P(os.environ['START']), P(os.environ['END']), P(os.environ.get('CUT') or '2026-12-13T14:32')
 ALL = os.environ.get('ASNS', '9318').strip() == 'all'  # 12/16: 모든 통신사(약국·고속도로 클릭이 어디서 왔나)
 ASNS = set() if ALL else {int(x) for x in os.environ.get('ASNS', '9318').split(',')}
-HOSTS = [f'{h}.guidejung.com' for h in (os.environ.get('HOSTS') or 'hospital').split(',')]
+HOSTS = ['guidejung.com' if h == 'guidejung' else f'{h}.guidejung.com' for h in (os.environ.get('HOSTS') or 'hospital').split(',')]
 FOCUS = [tuple(x.split(':', 1)) for x in (os.environ.get('FOCUS') or 'hospital:/,pharmacy:/,traffic:/rest/').split(',')]
 KEY = secrets.token_bytes(16)
 tag = lambda ip: 'IP-' + hmac.new(KEY, ip.encode(), hashlib.sha256).hexdigest()[:4]  # noqa: E731
@@ -41,7 +41,7 @@ def ask(v):
 
 def short(p):
     p = re.sub(r'/(hospital|pharmacy|rest|region|road|search|grade)/[^/]+', r'/\1/*', p)
-    return re.sub(r'^/_next/.*', '/_next/*', p)[:40]
+    return re.sub(r'^/_next/.*', '/_next/*', p)[:90]
 
 
 def ua_short(u):
@@ -131,7 +131,7 @@ def main():
     for r in me:
         full[(r['host'], r['ua'])] += r['n']
     L += ['## 전체 UA 글자(요청 많은 순 30)', ''] + [f'- {h} {c:,} `{u[:220]}`' for (h, u), c in full.most_common(30)] + ['']
-    L += ['## 많이 연 페이지(HTML 200)', '', ' · '.join(f'{h} `{p}` {c:,}' for (h, p), c in path_n.most_common(25)), '']
+    L += ['## 많이 연 페이지(HTML 200)', '', ' · '.join(f'{h} `{p}` {c:,}' for (h, p), c in path_n.most_common(60)), '']
     # 3) IP 반복
     G = defaultdict(lambda: {'asn': 0, 'n': 0, 'pg': 0, 'ua': Counter(), 'hrs': set(), 'host': Counter(), 'first': None, 'last': None, 'sec': Counter(), 'pre': Counter(), 'post': Counter()})
     for r in me:

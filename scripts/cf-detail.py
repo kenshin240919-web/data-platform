@@ -3,7 +3,7 @@
 환경변수: ASNS=4766,9318  HOSTS=trip(비우면 전체)  HOURS=24. IP는 ASN·IP 수 세는 데만 쓰고 남기지 않음. 검색어·좌표가 든 쿼리는 이름만.
 결과 reports/cf/상세-날짜-ASN.md
 """
-import importlib.util, os, re, time
+import hashlib, importlib.util, os, re, time
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -114,9 +114,9 @@ def main():
                   f'- IP당 HTML 200 쪽수: 받은 IP {len(got):,} · 가장 많은 IP {got[0] if got else 0:,} · 가운데 {got[len(got)//2] if got else 0:,} · 1쪽만 받은 IP {sum(1 for x in got if x == 1):,}',
                   f'- 종류·상태 {top(u["ct"], 10)}', f'- 보안 {top(u["sec"], 6)}', f'- 나라 {top(u["cc"], 10)}',
                   f'- 통신사 {top(Counter({f"{a}({names.get(a, chr(63))[:20]})": c for a, c in u["asn"].items()}), 10)}',
-                  f'- 사이트 {top(u["host"], 10)}', f'- 경로 {top(u["path"], 10)}',
+                  f'- 사이트 {top(u["host"], 10)}', f'- 경로({len(u["path"]):,}가지) {top(u["path"], 40)}',
                   '- 시각(KST)·사이트·통신사 ' + ' / '.join(f'{t} {h} AS{a} {c:,}' for (t, h, a), c in sorted(u['hh'].items())[:80]), '']
-        (b.OUT / f"상세-{end.astimezone(KST):%Y-%m-%d}-UA.md").write_text(chr(10).join(L), encoding='utf-8')
+        (b.OUT / f"상세-{end.astimezone(KST):%Y-%m-%d}-UA-{hashlib.sha1(UA.encode()).hexdigest()[:4]}.md").write_text(chr(10).join(L), encoding='utf-8')
         print('OK UA', errs[:3])
         return
     L = [f'# 통신사 상세 — 최근 {HOURS}시간(~{end.astimezone(KST):%m-%d %H}시 KST)', '', f'대상 {sorted(ASNS)} · 사이트 {os.environ.get("HOSTS") or "전체"} · 한도 닿음 {capped} · 오류 {errs[:5]}', '']
