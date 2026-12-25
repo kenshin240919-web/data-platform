@@ -49,8 +49,6 @@ NAMES = ['perplexity', 'chatgpt-user', 'oai-searchbot', 'gptbot', 'claude', 'azu
 # 병원 반복 방문 사람 확인(12/16 사용자 승인): 병원 Worker가 한 IP의 10분 20쪽 넘는 방문을 ?gj_chk=1로 보내면 gj-B가 사람 확인
 # (apps/hospital/worker/index.ts pageBurst — 무료 요금제 속도 제한은 1개·10초·사이트 조건 불가라 Worker에서 셈). 확인된 로봇·네이버·카카오는 gj-S가 먼저 통과.
 CHK = 'http.host eq "hospital.guidejung.com" and http.request.uri.query contains "gj_chk=1"'
-# 12/25 사용자 승인: WARP(AS13335)의 리눅스 크롬 156은 KR로 잡혀 gj-D를 지나감 → gj-B에서 사람 확인(규칙 수 그대로). 되돌리려면 gj_b 식에서 ' or ({WARP})'를 빼고 cf-waf.yml on
-WARP = 'ip.src.asnum eq 13335 and http.user_agent contains "X11; Linux x86_64" and http.user_agent contains "Chrome/156"'
 
 # 규칙 D(한국 밖 HTML 사람 확인): 12/3 사용자 승인으로 켬. 구글(15169)은 애드센스 심사 직원(mokka.corp.google.com)·플레이 점검이 와서 뺀다.
 ENABLE_D = True
@@ -69,7 +67,7 @@ RULES = [
      'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']},
      'expression': ' or '.join(f'lower(http.user_agent) contains "{n}"' for n in NAMES)},
     {'ref': 'gj_b', 'description': 'gj-B 서버 임대 업체·병원 반복 방문 사람 확인', 'action': 'managed_challenge',
-     'expression': f'({asns(B)} and not starts_with({PATH}, "/api/") and not starts_with({PATH}, "/admin/")) or ({CHK}) or ({WARP})'},
+     'expression': f'({asns(B)} and not starts_with({PATH}, "/api/") and not starts_with({PATH}, "/admin/")) or ({CHK})'},
 ] + ([{'ref': 'gj_d', 'description': 'gj-D 한국 밖 HTML 사람 확인', 'action': 'managed_challenge',
         'expression': f'ip.src.country ne "KR" and ip.src.asnum ne 15169 and not {PATH} contains "." and not starts_with({PATH}, "/api/") '
                       f'and not starts_with({PATH}, "/admin/") and not starts_with({PATH}, "/_next/") and not starts_with({PATH}, "/cdn-cgi/")'}] if ENABLE_D else [])
