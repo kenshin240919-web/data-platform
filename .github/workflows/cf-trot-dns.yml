@@ -1,0 +1,15 @@
+name: CF trot DNS
+# trot.guidejung.com(GitHub Pages) CNAME 레코드 하나 추가 — 수동만(2026-12-25 사용자 승인). 이미 있으면 아무것도 바꾸지 않음.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python3 scripts/cf-trot-dns.py
