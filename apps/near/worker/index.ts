@@ -23,7 +23,7 @@ const CATS:Record<string,string>={CE7:'카페',CS2:'편의점',FD6:'음식점',P
 
 async function blog(env:Env,q:string,must:string,cafe=false){
   if(!env.NAVER_HUB_CLIENT_ID||!env.NAVER_HUB_CLIENT_SECRET)return {items:[],off:true};
-  const r=await fetch(`https://naverapihub.apigw.ntruss.com/search/v1/${cafe?'cafearticle':'blog'}?${new URLSearchParams({query:q,display:'30',sort:'sim'})}`,
+  const r=await fetch(`https://naverapihub.apigw.ntruss.com/search/v1/${cafe?'cafearticle':'blog'}?${new URLSearchParams({query:q,display:'20',sort:'sim'})}`,
     {headers:{'X-NCP-APIGW-API-KEY-ID':env.NAVER_HUB_CLIENT_ID,'X-NCP-APIGW-API-KEY':env.NAVER_HUB_CLIENT_SECRET},signal:AbortSignal.timeout(6000)});
   if(!r.ok)return {items:[],error:r.status};
   const d=await r.json() as {total?:number;items?:Record<string,string>[]};
