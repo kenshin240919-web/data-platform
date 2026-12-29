@@ -22,7 +22,7 @@ OS = {'win': 'Windows NT 10.0; Win64; x64', 'mac': 'Macintosh; Intel Mac OS X 10
 LIKE = f'Mozilla/5.0 ({OS}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{"%" if KIND == "win" else "159"}.0.0.0 Safari/537.36'
 Q = """query($z:String!,$a:Time!,$b:Time!,$u:String!){viewer{zones(filter:{zoneTag:$z}){
  x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,requestSource:"eyeball",clientCountryName_neq:"KR",userAgent_like:$u,clientRequestPath_notlike:"/cdn-cgi/%"HF},orderBy:[count_DESC]){
-  count dimensions{clientRequestHTTPHost clientIP userAgent clientCountryName clientRefererHost edgeResponseStatus edgeResponseContentTypeName clientRequestPath securityAction}}}}}"""
+  count dimensions{datetimeHour clientRequestHTTPHost clientIP userAgent clientCountryName clientRefererHost edgeResponseStatus edgeResponseContentTypeName clientRequestPath securityAction}}}}}"""
 Q = Q.replace('HF', ',clientRequestHTTPHost_in:' + json.dumps(b.HOSTS) if os.environ['HOSTS'] else '')
 
 
@@ -39,9 +39,13 @@ def main():
     zone = b.call(f'{b.API}/zones?name=guidejung.com')['result'][0]['id']
     v = b.asn_table()
     day, prof, hour, errs, capped = defaultdict(new), defaultdict(new), defaultdict(new), [], 0
-    t = START
-    while t < END:
-        e = min(t + timedelta(hours=1), END)
+    todo, t = [], START
+    while t < END:  # 자정에서 끊은 하루씩, 1만 묶음에 닿은 구간만 반으로 나눠 다시(빠르게)
+        e = min((t + timedelta(days=1)).replace(hour=0, minute=0), END, CUT if t < CUT else END)
+        todo.append((t, e))
+        t = e
+    while todo:
+        t, e = todo.pop(0)
         var = {'z': zone, 'a': Z(t), 'b': Z(e), 'u': LIKE}
         for _ in range(6):  # 요금제에 없는 칸은 빼고 다시
             r = b.call(f'{b.API}/graphql', {'query': Q, 'variables': var})
@@ -52,20 +56,24 @@ def main():
             Q = re.sub(rf'\b{m[1]}\b(?!:)', '', Q)
         if r.get('errors'):
             errs.append(f'{t:%m-%d %H}: {r["errors"][0].get("message", "")[:150]}')
-            t = e
             continue
         rows = r['data']['viewer']['zones'][0]['x']
+        if len(rows) >= 10000 and e - t > timedelta(minutes=30):
+            mid = t + (e - t) / 2
+            todo[:0] = [(t, mid), (mid, e)]
+            continue
         capped += len(rows) >= 10000
         for x in rows:
             d, c = x['dimensions'], x['count']
+            hh = datetime.fromisoformat(d['datetimeHour'].replace('Z', '+00:00')).astimezone(KST) if d.get('datetimeHour') else t
             n, name = b.asn(v, d['clientIP'])
             if n == 15169:
                 continue
             ver = int(re.search(r'Chrome/(\d+)', d['userAgent'])[1])
             page = d['edgeResponseStatus'] == 200 and d['edgeResponseContentTypeName'] == 'html'
-            keys = [day[(f'{t:%m-%d}', group(ver))], prof[('전' if t < CUT else '뒤', group(ver))]]
+            keys = [day[(f'{hh:%m-%d}', group(ver))], prof[('전' if t < CUT else '뒤', group(ver))]]
             if ver == 159 and KIND == 'mac' or 145 <= ver <= 154:
-                keys.append(hour[f'{t:%m-%d %H}'])
+                keys.append(hour[f'{hh:%m-%d %H}'])
             for g in keys:
                 g['n'] += c
                 g['ips'].add(d['clientIP'])
@@ -81,8 +89,7 @@ def main():
                     g['path'][d['clientRequestHTTPHost'].split('.')[0] + d['clientRequestPath'][:60]] += c
                     g['asn'][f'{n} {name[:22]}'] += c
                     g['ver'][ver] += c
-        t = e
-        time.sleep(0.7)
+        time.sleep(0.5)
     top = lambda c, k=10: ' · '.join(f'{x} {y:,}' for x, y in c.most_common(k)).replace('|', '/') or '없음'  # noqa: E731
     L = [f'# 한국 밖 `{OS}` 크롬 — {START:%m-%d %H:%M} ~ {END:%m-%d %H:%M} KST', '',
          f'사이트 {os.environ["HOSTS"] or "전체"} · 확인된 로봇·구글(AS15169) 제외 · 표본 집계라 수는 어림 · 한도 닿은 시간 {capped} · 오류 {errs[:4]}', '',
