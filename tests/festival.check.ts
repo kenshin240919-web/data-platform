@@ -1,7 +1,7 @@
 // node tests/festival.check.ts — 축제 달력 계산(날짜 칸·상태·유형·확인 기록).
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import * as F from '../packages/ui/src/festival.ts';
+import * as F from '../apps/trip/lib/festival.ts';
 
 const f=(name:string,start_date:string,end_date:string,extra:object={})=>({id:name,name,start_date,end_date,...extra});
 // 날짜

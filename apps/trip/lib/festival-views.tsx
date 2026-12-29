@@ -1,14 +1,28 @@
 // 축제 달력(/festival, /calendar/2027-01[/지역])과 축제 상세 화면. Worker가 D1에서 그려 내보내고 React는 실행되지 않으므로 눌러서 거르는 동작은 CALENDAR_JS가 한다.
-import Link from './link';
-import type {Place} from './types';
-import {detailPath} from './kinds';
-import {Actions} from './favlist';
-import {CareBox} from './care';
-import {AdSlot} from './ads';
-import {NearbyTabs,hasPt,safeUrl,type Nearby} from './views';
-import {Faq,JsonLd,breadcrumbLd,eun,type QA} from './seo';
-import {SITES,Connect,GENERIC,linksNear,nearArea} from './network';
-import {FESTIVAL_ADS,MIN_INDEX,SIDO_SLUG,THEMES,WEEK,addDays,addMonths,areaShort,byStart,cleanText,countByDay,dated,dayKo,diffDays,festivalTitle,grid,isLastYearText,isLong,monthLabel,monthRange,noteFor,overlaps,periodKo,previousDates,sidoLabel,sidoSlug,stateOf,themesOf,weekday,weekend,type DateRange,type FestivalNote,type FestivalNotes,type Theme} from './festival';
+import Link from '../../../packages/ui/src/link';
+import {detailPath} from '../../../packages/ui/src/kinds';
+import {Actions} from '../../../packages/ui/src/favlist';
+import {CareBox} from '../../../packages/ui/src/care';
+import {AdSlot} from '../../../packages/ui/src/ads';
+import {Cards} from '../../../packages/ui/src/cards';
+import {safeUrl,type Nearby} from '../../../packages/ui/src/views';
+import {Faq,JsonLd,breadcrumbLd,eun,type QA} from '../../../packages/ui/src/seo';
+import {SITES,Connect,GENERIC,linksNear,nearArea} from '../../../packages/ui/src/network';
+import {FESTIVAL_ADS,MIN_INDEX,SIDO_SLUG,THEMES,WEEK,addDays,addMonths,areaShort,byStart,cleanText,countByDay,dated,dayKo,diffDays,festivalTitle,grid,isLastYearText,isLong,monthLabel,monthRange,noteFor,overlaps,periodKo,previousDates,sidoLabel,sidoSlug,stateOf,themesOf,weekday,weekend,type DateRange,type FestivalNote,type FestivalNotes,type Place,type Theme} from './festival';
+
+// 아래 둘은 packages/ui/src/views.tsx와 같은 코드. packages/를 고치면 모든 사이트가 다시 배포되므로 여행 쪽에 따로 둔다.
+const hasPt=(p:{latitude?:unknown;longitude?:unknown})=>{const a=Number(p.latitude),o=Number(p.longitude);return Number.isFinite(a)&&Number.isFinite(o)&&a!==0&&o!==0;};
+const NEAR_TITLE:Record<string,string>={place:'주변 가볼만한곳',food:'주변 맛집',stay:'근처 숙소',festival:'주변 축제·행사',shop:'주변 쇼핑',course:'주변 여행코스'};
+const NEAR_TAB:Record<string,string>={place:'🏞️ 가볼만한곳',food:'🍽️ 맛집',stay:'🛏️ 숙소',festival:'🎉 축제',shop:'🛍️ 쇼핑',course:'🧭 여행코스'};
+/** 주변 20km by kind as tabs (CSS-only radios: detail pages from the Worker have no React runtime). Up to 8 cards each. */
+function NearbyTabs({groups,nearUrl}:{groups:Nearby[];nearUrl:(kind:string)=>string}){
+  if(!groups.length)return null;
+  return <section className="near-tabs" aria-label="주변에서 함께 둘러볼 곳"><div className="section-heading"><h2>주변에서 함께 둘러볼 곳</h2><span className="muted small">20km 안 · 가까운 순</span></div>
+    {groups.map((g,i)=><input key={g.kind} type="radio" name="near-tab" id={`near-${g.kind}`} className="near-radio" defaultChecked={i===0}/>)}
+    <div className="near-labels" role="tablist">{groups.map(g=><label key={g.kind} htmlFor={`near-${g.kind}`} className={`near-label near-label-${g.kind}`}>{NEAR_TAB[g.kind]??g.kind}<span>{Number(g.total??g.items.length).toLocaleString()}</span></label>)}</div>
+    {groups.map(g=><div key={g.kind} className={`near-panel near-panel-${g.kind}`}><Cards items={g.items}/>{(g.total??0)>g.items.length&&<a className="near-more" href={nearUrl(g.kind)}>{NEAR_TITLE[g.kind]} {Number(g.total).toLocaleString()}곳 모두 보기 →</a>}</div>)}
+  </section>;
+}
 
 const HOME='/festival',TRIP=SITES.trip.url;
 export const calendarPath=(month:string,sido?:string|null)=>`/calendar/${month}${sido?'/'+sido:''}`;

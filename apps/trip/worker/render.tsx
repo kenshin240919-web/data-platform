@@ -5,8 +5,8 @@ import {DetailView,PARKING_NEAR,ShellView,placeDescription,type Nearby} from '..
 import {detailPath,IMAGE_FALLBACK} from '../../../packages/ui/src/kinds';
 import {ADSENSE_CLIENT,AD_FILL} from '../../../packages/ui/src/adsense';
 import {adsLoaderJs} from '../../../packages/ui/src/adsense-script';
-import {CALENDAR_JS,CalendarView,FestivalDetail,FestivalHome,calendarPath,festivalDescription,festivalTitle,indexMonth,monthDescription,monthTitle} from '../../../packages/ui/src/festival-views';
-import {FESTIVAL_ADS,dated,noteFor,type FestivalNotes} from '../../../packages/ui/src/festival';
+import {CALENDAR_JS,CalendarView,FestivalDetail,FestivalHome,calendarPath,festivalDescription,festivalTitle,indexMonth,monthDescription,monthTitle} from '../lib/festival-views';
+import {FESTIVAL_ADS,dated,noteFor,type FestivalNotes} from '../lib/festival';
 import festivalNotes from '../data/festival-notes.json';
 import {gaInline} from '../../../packages/ui/src/ga-script';
 

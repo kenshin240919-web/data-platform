@@ -1,5 +1,8 @@
 // 축제 달력의 순수 계산(화면 없음): 날짜 격자, 유형, 상태, 지역 주소, 제목. tests/festival.check.ts가 Node로 바로 돌리므로 다른 파일을 가져오지 않는다(타입만).
-import type {Place} from './types';
+import type {Place as BasePlace} from '../../../packages/ui/src/types';
+
+/** 원천 날짜가 바뀔 때마다 남긴 기록(services/api/app/trip_auto.py keep_date_changes)이 붙은 장소. */
+export type Place=BasePlace&{date_changes?:{from:[string,string];to:[string,string];at:string}[]};
 
 /** 축제 달력·축제 상세에는 광고를 넣지 않는다(기획: 광고 게재 제한이 풀리고 대장님이 정하기 전까지). */
 export const FESTIVAL_ADS=false;

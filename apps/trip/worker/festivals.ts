@@ -1,7 +1,6 @@
 // 축제 달력용 D1 조회. 달력 칸에는 목록용 card에 요금·주최·날짜 변경 기록만 더해서 쓴다(본문 전체는 읽지 않음).
-import type {Place} from '../../../packages/ui/src/types';
 import {withEventStatus} from '../../../packages/ui/src/search';
-import {dated,monthCounts} from '../../../packages/ui/src/festival';
+import {dated,monthCounts,type Place} from '../lib/festival';
 import type {D1} from './db';
 
 type Row={card:string;fee:string|null;organizer:string|null;changes:string|null};

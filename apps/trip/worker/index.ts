@@ -9,8 +9,8 @@ import {detailPath} from '../../../packages/ui/src/kinds';
 import {meta,place,search,status,type D1} from './db';
 import {calendarHtml,detailHtml,festivalHomeHtml} from './render';
 import {festivalsBetween,festivalMonths} from './festivals';
-import {MIN_INDEX,addDays,addMonths,isLong,isMonth,monthRange,sidoLabel,sidoSlug} from '../../../packages/ui/src/festival';
-import {HOME_DAYS} from '../../../packages/ui/src/festival-views';
+import {MIN_INDEX,addDays,addMonths,isLong,isMonth,monthRange,sidoLabel,sidoSlug} from '../lib/festival';
+import {HOME_DAYS} from '../lib/festival-views';
 import {rssXml} from '../../../packages/ui/src/rss';
 import {blockBot} from '../../../packages/ui/src/bot';
 
