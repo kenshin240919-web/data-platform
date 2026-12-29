@@ -22,7 +22,7 @@ OS = {'win': 'Windows NT 10.0; Win64; x64', 'mac': 'Macintosh; Intel Mac OS X 10
 LIKE = f'Mozilla/5.0 ({OS}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{"%" if KIND == "win" else "159"}.0.0.0 Safari/537.36'
 Q = """query($z:String!,$a:Time!,$b:Time!,$u:String!){viewer{zones(filter:{zoneTag:$z}){
  x: httpRequestsAdaptiveGroups(limit:10000,filter:{datetime_geq:$a,datetime_lt:$b,requestSource:"eyeball",clientCountryName_neq:"KR",userAgent_like:$u,clientRequestPath_notlike:"/cdn-cgi/%"HF},orderBy:[count_DESC]){
-  count dimensions{datetimeHour clientRequestHTTPHost clientIP userAgent clientCountryName clientRefererHost edgeResponseStatus edgeResponseContentTypeName clientRequestPath securityAction}}}}}"""
+  count dimensions{datetimeHour clientRequestHTTPHost clientIP userAgent clientCountryName edgeResponseStatus edgeResponseContentTypeName clientRequestPath securityAction}}}}}"""
 Q = Q.replace('HF', ',clientRequestHTTPHost_in:' + json.dumps(b.HOSTS) if os.environ['HOSTS'] else '')
 
 
@@ -31,7 +31,7 @@ def group(v):
 
 
 def new():
-    return {'n': 0, 'pg': 0, 'js': 0, 'blk': 0, 'ips': set(), 'pip': Counter(), 'ref': Counter(), 'cc': Counter(), 'host': Counter(), 'path': Counter(), 'asn': Counter(), 'sec': Counter(), 'ver': Counter()}
+    return {'n': 0, 'pg': 0, 'js': 0, 'blk': 0, 'ips': set(), 'pip': Counter(), 'cc': Counter(), 'host': Counter(), 'path': Counter(), 'asn': Counter(), 'sec': Counter(), 'ver': Counter()}
 
 
 def main():
@@ -53,7 +53,7 @@ def main():
             if not m:
                 break
             print('뺀 칸', m[1])
-            Q = re.sub(rf'\b{m[1]}\b(?!:)', '', Q)
+            Q = re.sub(rf'\b{m[1]}\b(?!:)', '', Q, flags=re.I)
         if r.get('errors'):
             errs.append(f'{t:%m-%d %H}: {r["errors"][0].get("message", "")[:150]}')
             continue
@@ -83,7 +83,6 @@ def main():
                 if page:
                     g['pg'] += c
                     g['pip'][d['clientIP']] += c
-                    g['ref'][d.get('clientRefererHost') or '(없음)'] += c
                     g['cc'][d['clientCountryName']] += c
                     g['host'][d['clientRequestHTTPHost'].split('.')[0]] += c
                     g['path'][d['clientRequestHTTPHost'].split('.')[0] + d['clientRequestPath'][:60]] += c
@@ -99,7 +98,7 @@ def main():
     for k, g in sorted(prof.items(), key=lambda x: (x[0][0] == '뒤', -x[1]['pg'])):
         s = sorted(g['pip'].values(), reverse=True)
         L += [f'### {k[0]} · 크롬 {k[1]} — 요청 {g["n"]:,} · HTML 200 {g["pg"]:,} · IP {len(g["ips"]):,}', '',
-              f'- 들어온 곳 {top(g["ref"], 15)}', f'- 나라 {top(g["cc"])}', f'- 통신사 {top(g["asn"])}', f'- 사이트 {top(g["host"], 20)}', f'- 버전 {top(g["ver"], 12)}',
+              f'- 나라 {top(g["cc"])}', f'- 통신사 {top(g["asn"])}', f'- 사이트 {top(g["host"], 20)}', f'- 버전 {top(g["ver"], 12)}',
               f'- IP당 쪽수: 가장 많은 IP {s[0] if s else 0:,} · 가운데 {s[len(s) // 2] if s else 0:,} · 1쪽만 {sum(x == 1 for x in s):,}/{len(s):,}',
               f'- 보안 {top(g["sec"], 8)}', f'- 받은 주소({len(g["path"]):,}가지) {top(g["path"], 30)}', '']
     L += [f'## 시간대별({"145~154" if KIND == "win" else "159"})', '', '| 시각 | 요청 | HTML 200 | 화면 파일 | 막힘·확인 화면 | IP |', '|---|--:|--:|--:|--:|--:|']
