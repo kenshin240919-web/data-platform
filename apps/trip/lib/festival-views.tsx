@@ -41,6 +41,28 @@ function Row({p,today,notes,year=today.slice(0,4)}:{p:Place;today:string;notes:F
 function Rows({title,items,today,notes,year}:{title:string;items:Place[];today:string;notes:FestivalNotes;year?:string}){
   return items.length?<section className="fc-sec"><h2>{title} <small>{won(items.length)}곳</small></h2><ul className="fc-list">{items.map(p=><Row key={p.id} p={p} today={today} notes={notes} year={year}/>)}</ul></section>:null;
 }
+/** 첫 화면 카드의 날짜 표: 지금 가장 필요한 날짜 하나를 크게(열리는 중이면 끝나는 날, 아직이면 시작하는 날). */
+export function dateFace(p:Place,today:string,note?:FestivalNote){
+  const st=stateOf(p,today,note),md=(d:string)=>`${Number(d.slice(5,7))}/${Number(d.slice(8))}`,w=(d:string)=>WEEK[weekday(d)]+'요일';
+  if(st.key==='cancelled'||st.key==='postponed')return {top:st.label,big:md(p.start_date!),foot:st.key==='cancelled'?'올해는 안 열려요':'새 날짜 기다리는 중'};
+  if(p.start_date!<=today)return p.end_date===today?{top:st.label,big:md(today),foot:'마지막 날'}:{top:st.label,big:'~'+md(p.end_date!),foot:w(p.end_date!)+'까지'};
+  return {top:st.label,big:md(p.start_date!),foot:w(p.start_date!)+(p.start_date===p.end_date?' 하루':' 시작')};
+}
+function FaceCard({p,today,notes}:{p:Place;today:string;notes:FestivalNotes}){
+  const note=noteFor(p,notes),themes=themesOf(p.name),fee=feeWord(p),f=dateFace(p,today,note);
+  return <li className="fc-row" data-s={p.start_date} data-e={p.end_date} data-t={[...themes,...(yes(p,'free')?['free']:[]),...(yes(p,'kids')?['kids']:[])].join(' ')} data-r={sidoSlug(p.region_name)??''}>
+    <a href={detailPath(p)} data-ev="fc_card"><span className={`fk-date ${themes[0]??'etc'}`}><em>{f.top}</em>{' '}<strong>{f.big}</strong>{' '}<span>{f.foot}</span></span>
+      <span className="fk-body"><span className="fc-meta">{areaShort(p.region_name)}{fee&&` · ${fee}`}</span>{' '}<b>{p.name}</b>{' '}{p.start_date!<p.end_date!&&<><span className="fc-date">{p.start_date!<=today?`${dayKo(p.start_date!)}부터`:`${dayKo(p.end_date!)}까지`}</span>{' '}</>}{note&&<em className="fc-ok">날짜 확인함</em>}</span></a></li>;
+}
+function Faces({title,items,today,notes}:{title:string;items:Place[];today:string;notes:FestivalNotes}){
+  return items.length?<section className="fc-sec"><h2>{title} <small>{won(items.length)}곳</small></h2><ul className="fk">{items.map(p=><FaceCard key={p.id} p={p} today={today} notes={notes}/>)}</ul></section>:null;
+}
+/** 오늘부터 5주를 한 줄로: 옆으로 밀어 날짜를 고른다(누르는 동작은 달력 칸과 같다). */
+function Strip({from,to,items,today}:{from:string;to:string;items:Place[];today:string}){
+  const n=countByDay(items,[from,to]),days=Array.from({length:diffDays(from,to)+1},(_,i)=>addDays(from,i));
+  return <div className="fk-strip" role="group" aria-label="날짜 고르기">{days.map((d,i)=><button key={d} type="button" data-d={d} aria-pressed="false" className={weekday(d)===0?'sun':weekday(d)===6?'sat':''} aria-label={`${dayKo(d)} 축제 ${n[d]??0}곳`}><small>{d===today?'오늘':WEEK[weekday(d)]}</small><b>{i===0||d.endsWith('-01')?`${Number(d.slice(5,7))}/${Number(d.slice(8))}`:Number(d.slice(8))}</b><i>{n[d]||''}</i></button>)}</div>;
+}
+
 function LongRun({items,today,notes,year}:{items:Place[];today:string;notes:FestivalNotes;year?:string}){
   return items.length?<details className="fc-long"><summary>오래 열리는 상시 행사 {won(items.length)}곳</summary><p className="fc-note">석 달 넘게 이어지는 공연·전시·교대의식이라 달력의 숫자에는 넣지 않았어요.</p><ul className="fc-list">{items.map(p=><Row key={p.id} p={p} today={today} notes={notes} year={year}/>)}</ul></details>:null;
 }
@@ -104,13 +126,13 @@ export function FestivalHome({items,months,today,notes}:{items:Place[];months:st
   const now=short.filter(p=>p.start_date!<=today);
   const qa:QA[]=[['이번 주말에 열리는 축제는 무엇인가요?',wk.length?`${periodKo(we)}에는 전국에서 ${won(wk.length)}곳이 열립니다. ${some(wk)} 등이 있습니다.`:''],
     ['내 주변 축제는 어떻게 찾나요?','‘내 주변 축제’를 누르고 위치를 허용하면 가까운 순서로 보여 드립니다. 달력에서 지역 단추를 눌러도 됩니다.'],['축제 날짜는 믿을 수 있나요?',SOURCE+' 날씨에 따라 갑자기 바뀔 수 있으니 떠나기 전에 문의처로 확인하세요.']];
-  return <section className="section fc" data-fc="home"><nav className="breadcrumbs" aria-label="현재 위치"><Link href="/">여행</Link><span>/</span><span>축제 달력</span></nav>
-    <h1>전국 축제 달력</h1><p className="fc-lead">오늘 {dayKo(today)}, 전국에서 축제 <b>{won(now.length)}곳</b>이 열리고 있어요. 이번 주말에는 <b>{won(wk.length)}곳</b>에 갈 수 있어요.</p>
+  return <section className="section fc fk-home" data-fc="home"><nav className="breadcrumbs" aria-label="현재 위치"><Link href="/">여행</Link><span>/</span><span>축제 달력</span></nav>
+    <div className="fk-head"><h1>전국 축제 달력</h1><a className="fk-cal" href={calendarPath(we[0].slice(0,7))}>🗓️ 달력으로 보기</a></div>
+    <p className="fc-lead">오늘 {dayKo(today)}, 전국에서 축제 <b>{won(now.length)}곳</b>이 열리고 있어요. 이번 주말에는 <b>{won(wk.length)}곳</b>에 갈 수 있어요.</p>
+    <Strip from={today} to={to} items={short} today={today}/><Filters items={open}/><Picked/><Empty/>
+    <Faces title="주말 전에 볼 수 있어요" items={before} today={today} notes={notes}/><Faces title={`이번 주말 (${periodKo(we,{days:false})})`} items={wk} today={today} notes={notes}/>
+    {FESTIVAL_ADS&&<AdSlot/>}<Faces title="곧 시작해요" items={next} today={today} notes={notes}/><LongRun items={open.filter(isLong)} today={today} notes={notes}/>
     <div className="fc-go"><a className="button" href="/search?kind=festival" data-ev="fc_near">📍 내 주변 축제</a>{months.map(m=><a key={m} className="fc-month" href={calendarPath(m)}>{Number(m.slice(5))}월 달력</a>)}</div>
-    <Grid from={homeRange(today)[0]} to={to} items={short} today={today} label="앞으로 5주 축제 달력"/><p className="fc-hint">날짜를 누르면 그날 열리는 축제만 보여요. 숫자는 열리는 축제 수예요.</p>
-    <Filters items={open}/><Picked/><Empty/>
-    <Rows title="주말 전에 볼 수 있어요" items={before} today={today} notes={notes}/><Rows title={`이번 주말 (${periodKo(we,{days:false})})`} items={wk} today={today} notes={notes}/>
-    {FESTIVAL_ADS&&<AdSlot/>}<Rows title="곧 시작해요" items={next} today={today} notes={notes}/><LongRun items={open.filter(isLong)} today={today} notes={notes}/>
     <p className="fc-source">{SOURCE}</p><Connect title="떠나기 전에 확인하세요" items={[GENERIC.weather,GENERIC.traffic,GENERIC.parking,GENERIC.charge]}/><Faq items={qa}/>
     <JsonLd data={breadcrumbLd([['내근처 여행',TRIP+'/'],['축제 달력',TRIP+HOME]])}/><JsonLd data={{'@context':'https://schema.org','@type':'ItemList',name:'이번 주말 전국 축제',itemListElement:wk.slice(0,20).map((p,i)=>({'@type':'ListItem',position:i+1,item:eventLd(p,noteFor(p,notes))}))}}/></section>;
 }
