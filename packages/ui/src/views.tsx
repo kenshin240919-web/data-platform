@@ -42,7 +42,7 @@ function facts(p:Place):[string,string|null|undefined][]{
 const NEAR_TITLE:Record<string,string>={place:'주변 가볼만한곳',food:'주변 맛집',stay:'근처 숙소',festival:'주변 축제·행사',shop:'주변 쇼핑',course:'주변 여행코스'};
 const NEAR_TAB:Record<string,string>={place:'🏞️ 가볼만한곳',food:'🍽️ 맛집',stay:'🛏️ 숙소',festival:'🎉 축제',shop:'🛍️ 쇼핑',course:'🧭 여행코스'};
 /** 주변 20km by kind as tabs (CSS-only radios: detail pages from the Worker have no React runtime). Up to 8 cards each. */
-function NearbyTabs({groups,nearUrl}:{groups:Nearby[];nearUrl:(kind:string)=>string}){
+export function NearbyTabs({groups,nearUrl}:{groups:Nearby[];nearUrl:(kind:string)=>string}){
   if(!groups.length)return null;
   return <section className="near-tabs" aria-label="주변에서 함께 둘러볼 곳"><div className="section-heading"><h2>주변에서 함께 둘러볼 곳</h2><span className="muted small">20km 안 · 가까운 순</span></div>
     {groups.map((g,i)=><input key={g.kind} type="radio" name="near-tab" id={`near-${g.kind}`} className="near-radio" defaultChecked={i===0}/>)}
@@ -58,7 +58,7 @@ function CourseSteps({steps}:{steps:NonNullable<Place['course_steps']>}){
 
 /** Place / festival / 맛집 / 숙소 detail. nearby: groups by kind within 20km (the place itself may be included). */
 // 좌표가 있는 곳만 길찾기(코스 등은 주소·좌표가 없을 수 있음).
-const hasPt=(p:{latitude?:unknown;longitude?:unknown})=>{const a=Number(p.latitude),o=Number(p.longitude);return Number.isFinite(a)&&Number.isFinite(o)&&a!==0&&o!==0;};
+export const hasPt=(p:{latitude?:unknown;longitude?:unknown})=>{const a=Number(p.latitude),o=Number(p.longitude);return Number.isFinite(a)&&Number.isFinite(o)&&a!==0&&o!==0;};
 export function DetailView({place,nearby,today}:{place:Place;nearby:Nearby[];today?:string}){
   const k=kindOf(place.kind);
   const nearUrl=(kind:string)=>`/search?lat=${place.latitude}&lon=${place.longitude}&radius_km=20&kind=${kind}`;

@@ -1,12 +1,16 @@
 // Cloudflare Worker for trip.guidejung.com: static pages from apps/trip/out, places from D1 (guidejung-trip).
 // /place|festival|food|stay|course|shop/{id}: rendered from D1 (cached per data version), 404 page when the place is not there.
+// /festival: 축제 달력 첫 화면, /calendar/2027-01[/gangwon]: 달별(시도별) 달력 — 둘 다 D1에서 그림(광고 없음).
 // /api/search: the site search on D1. /api/status: data version and counts.
 // /sitemap.xml (index) → /sitemap-pages.xml + /sitemap-places-{n}.xml (40,000 each), /rss.xml: from D1 as well.
 import type {Place} from '../../../packages/ui/src/types';
 import {todayKST,type Query} from '../../../packages/ui/src/search';
 import {detailPath} from '../../../packages/ui/src/kinds';
 import {meta,place,search,status,type D1} from './db';
-import {detailHtml} from './render';
+import {calendarHtml,detailHtml,festivalHomeHtml} from './render';
+import {festivalsBetween,festivalMonths} from './festivals';
+import {MIN_INDEX,addDays,addMonths,isLong,isMonth,monthRange,sidoLabel,sidoSlug} from '../../../packages/ui/src/festival';
+import {HOME_DAYS} from '../../../packages/ui/src/festival-views';
 import {rssXml} from '../../../packages/ui/src/rss';
 import {blockBot} from '../../../packages/ui/src/bot';
 
@@ -22,6 +26,8 @@ function styleTags(env:Env,origin:string){
   return styles??=env.ASSETS.fetch(new Request(origin+'/')).then(r=>r.text()).then(h=>(h.match(/<link rel="stylesheet"[^>]*>/g)??[]).join('')).catch(e=>{styles=null;throw e;});
 }
 
+const cssKey=(css:string)=>(css.match(/[\w-]+(?=\.css)/g)??[]).join('-');
+
 // Data version (changes on every load), read at most once a minute per isolate.
 let ver:{until:number;v:string}|null=null;
 async function dataVersion(db:D1){
@@ -33,10 +39,11 @@ async function detail(req:Request,env:Env,ctx:Ctx|undefined,kind:string,id:strin
   if(!env.DB)return null;
   // The stylesheet tags carry the build's hashed file names: a new deploy (new page code) also gets a new cache key.
   const [version,css]=await Promise.all([dataVersion(env.DB),styleTags(env,new URL(req.url).origin)]);
-  const build=css.match(/[\w-]+\.css/)?.[0]??'';
+  const build=cssKey(css);
   const cache=(globalThis as any).caches?.default as Cache|undefined;
+  const today=todayKST();  // in the key: 'D-3'·'진행 중' change with the date
   // encode: the version ends in '#s3', and a raw '#' would cut the rest of the key off (every page under one key).
-  const key=new Request(`https://cache.trip.internal/${encodeURIComponent(version)}/${build}/${kind}/${encodeURIComponent(id)}`);
+  const key=new Request(`https://cache.trip.internal/${encodeURIComponent(version)}/${build}/${kind==='festival'?today+'/':''}${kind}/${encodeURIComponent(id)}`);
   const hit=cache?await cache.match(key):undefined;if(hit)return hit;
   const p=await place(env.DB,id).catch(()=>null);
   if(!p)return null;  // not in D1 yet → static page or 404
@@ -48,7 +55,6 @@ async function detail(req:Request,env:Env,ctx:Ctx|undefined,kind:string,id:strin
     const by=new Map(rows.map(r=>[r.id,detailPath(r)]));
     p.course_steps=p.course_steps!.map(s=>({...s,path:s.id?by.get(s.id):undefined}));
   }
-  const today=todayKST();
   // Nearby by kind (가볼만한곳·맛집·숙소·다가오는 축제), 8 each within 20km + how many there are; empty groups are not shown.
   const near=(k:string,extra:Query={})=>search(env.DB!,{lat:p.latitude,lon:p.longitude,radius_km:20,limit:9,kind:k,...extra},today).then(r=>{const self=r.items.some(i=>i.id===p.id);return {kind:k,items:r.items as Place[],total:r.total-(self?1:0)};});
   const soon=new Date(Date.now()+(9*3600+90*86400)*1000).toISOString().slice(0,10);
@@ -59,6 +65,46 @@ async function detail(req:Request,env:Env,ctx:Ctx|undefined,kind:string,id:strin
   // 1 hour at the edge; a new data version (meta.version) or deploy changes the cache key.
   if(cache)ctx?.waitUntil(cache.put(key,new Response(res.clone().body,{headers:{...Object.fromEntries(res.headers),'cache-control':'public, max-age=3600'}})));
   return res;
+}
+
+/** 이 달보다 앞선 달력은 만들지 않는다(달력을 시작한 달). */
+const FIRST_MONTH='2026-12';
+/** /festival, /calendar/YYYY-MM, /calendar/YYYY-MM/{sido}. null: 그런 달력이 없음(404). */
+async function calendar(req:Request,env:Env,ctx:Ctx|undefined,month:string|null,sido:string|null):Promise<Response|null>{
+  const db=env.DB!,today=todayKST();
+  if(month&&(!isMonth(month)||month<FIRST_MONTH||month>addMonths(today.slice(0,7),14)))return null;
+  if(sido&&!sidoLabel(sido))return null;
+  const [version,css]=await Promise.all([dataVersion(db),styleTags(env,new URL(req.url).origin)]);
+  const cache=(globalThis as any).caches?.default as Cache|undefined;
+  const key=new Request(`https://cache.trip.internal/${encodeURIComponent(version)}/${cssKey(css)}/${today}/calendar/${month??'home'}/${sido??''}`);
+  const hit=cache?await cache.match(key):undefined;if(hit)return hit;
+  const [counts,st]=await Promise.all([festivalMonths(db),status(db).catch(()=>null)]);
+  let html:string;
+  if(!month){
+    const items=await festivalsBetween(db,today,addDays(today,HOME_DAYS),today),now=today.slice(0,7);
+    html=festivalHomeHtml({status:st,styles:css,today,items,months:[0,1,2,3].map(i=>addMonths(now,i)).filter(m=>(counts[m]??0)>=MIN_INDEX)});
+  }else{
+    if(!counts[month])return null;
+    const all=await festivalsBetween(db,...monthRange(month),today),n:Record<string,number>={};
+    for(const p of all){const s=sidoSlug(p.region_name);if(s&&!isLong(p))n[s]=(n[s]??0)+1;}
+    if(sido&&!((n[sido]??0)>=MIN_INDEX))return null;  // 5곳보다 적으면 지역 페이지를 만들지 않는다
+    html=calendarHtml({status:st,styles:css,today,month,sido,items:sido?all.filter(p=>sidoSlug(p.region_name)===sido):all,months:Object.keys(counts).filter(m=>m>=FIRST_MONTH),
+      regions:Object.entries(n).filter(([,c])=>c>=MIN_INDEX).map(([slug,c])=>({slug,n:c})).sort((a,b)=>b.n-a.n||(a.slug<b.slug?-1:1))});
+  }
+  const res=new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=600'}});
+  if(cache)ctx?.waitUntil(cache.put(key,new Response(res.clone().body,{headers:{...Object.fromEntries(res.headers),'cache-control':'public, max-age=3600'}})));
+  return res;
+}
+/** 사이트맵에 넣을 달력 주소: 이번 달부터, 5곳 이상인 달과 시도. */
+async function calendarPaths(db:D1,today=todayKST()){
+  const now=today.slice(0,7),counts=await festivalMonths(db),out:string[]=[];
+  const all=await festivalsBetween(db,now+'-01',monthRange(addMonths(now,14))[1],today);
+  for(const m of Object.keys(counts).filter(m=>m>=now&&counts[m]>=MIN_INDEX).sort()){
+    out.push(`/calendar/${m}`);const [a,b]=monthRange(m),n:Record<string,number>={};
+    for(const p of all)if(!isLong(p)&&p.start_date!<=b&&p.end_date!>=a){const s=sidoSlug(p.region_name);if(s)n[s]=(n[s]??0)+1;}
+    out.push(...Object.keys(n).filter(s=>n[s]>=MIN_INDEX).sort().map(s=>`/calendar/${m}/${s}`));
+  }
+  return out;
 }
 
 const ORIGIN='https://trip.guidejung.com';
@@ -81,7 +127,7 @@ async function sitemap(db:D1,path:string):Promise<Response|null>{
     const regions=(await db.prepare('SELECT id FROM regions ORDER BY name').all<{id:string}>()).results;
     // 맛집·숙소 list pages only once there are any.
     const extra=(await db.prepare("SELECT DISTINCT kind FROM places WHERE kind IN ('food','stay','course','shop')").all<{kind:string}>()).results.map(r=>r.kind);
-    return urlset([{loc:ORIGIN+'/',lastmod:st.updated_at},...[...LISTS,...extra].map(k=>({loc:`${ORIGIN}/${k}`,lastmod:st.updated_at})),...regions.map(r=>({loc:`${ORIGIN}/region/${r.id}`,lastmod:st.updated_at}))]);
+    return urlset([{loc:ORIGIN+'/',lastmod:st.updated_at},...[...LISTS,...extra].map(k=>({loc:`${ORIGIN}/${k}`,lastmod:st.updated_at})),...(await calendarPaths(db)).map(p=>({loc:ORIGIN+p,lastmod:st.updated_at})),...regions.map(r=>({loc:`${ORIGIN}/region/${r.id}`,lastmod:st.updated_at}))]);
   }
   const m=path.match(/^\/sitemap-places-(\d+)\.xml$/);if(!m)return null;
   const rows=(await db.prepare('SELECT id,kind,updated FROM places WHERE indexable=1 ORDER BY id LIMIT ? OFFSET ?').bind(PER_SITEMAP,(Number(m[1])-1)*PER_SITEMAP).all<{id:string;kind:string;updated:string|null}>()).results;
@@ -108,6 +154,14 @@ export default {
       catch(e){console.error('detail',e);}
       // Not in D1 (or D1 failed): the static 404 page. Detail pages are no longer built statically.
       return env.ASSETS.fetch(new Request(new URL('/404',req.url))).then(r=>new Response(r.body,{status:404,headers:r.headers}));
+    }
+    // 축제 달력. 거르는 조건이 붙은 옛 /festival?q=… 주소는 예전 목록 화면이 그대로 받는다.
+    const c=url.pathname.match(/^\/calendar(?:\/([^/]+))?(?:\/([^/]+))?\/?$/);
+    if(env.DB&&req.method==='GET'&&(c||(url.pathname==='/festival'&&!QUERY_KEYS.some(k=>url.searchParams.has(k))))){
+      if(c&&!c[1])return Response.redirect(new URL('/festival',req.url).href,301);
+      try{const r=await calendar(req,env,ctx,c?.[1]??null,c?.[2]??null);if(r)return r;}
+      catch(e){console.error('calendar',e);if(c)return new Response('잠시 후 다시 열어 주세요.',{status:503,headers:{'content-type':'text/plain; charset=utf-8','retry-after':'60'}});}
+      if(c)return env.ASSETS.fetch(new Request(new URL('/404',req.url))).then(r=>new Response(r.body,{status:404,headers:r.headers}));
     }
     // Approximate visitor position from Cloudflare's IP geolocation (Korea only), for the first screen before any prompt.
     if(url.pathname==='/api/where'){const cf=(req as any).cf??{};const lat=Number(cf.latitude),lon=Number(cf.longitude);

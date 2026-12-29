@@ -98,6 +98,19 @@ class TripSyncTest(unittest.TestCase):
             self.assertNotIn('detailCommon2',API.calls)
         temp.cleanup()
 
+class DateChangeTest(unittest.TestCase):
+    def test_moved_festival_keeps_the_old_dates(self):
+        from app import trip_auto
+        def item(start,end,**extra):return {'kind':'festival','start_date':start,'end_date':end,**extra}
+        new=item('2027-01-08','2027-02-09');trip_auto.keep_date_changes(item('2027-01-01','2027-01-31'),new,'t1')
+        self.assertEqual(new['date_changes'],[{'from':['2027-01-01','2027-01-31'],'to':['2027-01-08','2027-02-09'],'at':'t1'}])
+        same=item('2027-01-08','2027-02-09');trip_auto.keep_date_changes(new,same,'t2')
+        self.assertEqual(same['date_changes'],new['date_changes'])  # other edits keep the record
+        nxt=item('2028-01-07','2028-02-06');trip_auto.keep_date_changes(same,nxt,'t3')
+        self.assertNotIn('date_changes',nxt)  # next year's edition is not a change
+        first=item('2027-01-08','2027-02-09');trip_auto.keep_date_changes(None,first,'t4');self.assertNotIn('date_changes',first)
+        bad=item('','');trip_auto.keep_date_changes(item('2027-01-01','2027-01-31'),bad,'t5');self.assertNotIn('date_changes',bad)
+
 class CourseShopTest(unittest.TestCase):
     def test_course_and_shop_items(self):
         from types import SimpleNamespace
