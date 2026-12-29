@@ -10,6 +10,7 @@ on:
       leak: {description: '한국 밖 광고 누수 점검 날짜(YYYY-MM-DD, KST)', default: ''}
       ga: {description: 'GA 나라별', type: boolean, default: false}
       window: {description: '구간 분석 START|END|ASNS|HOSTS (KST, 예 2026-12-12T00:00|2026-12-15T00:00|9318|hospital,pharmacy,traffic)', default: ''}
+      uadays: {description: '한국 밖 크롬 UA 날짜별 KIND(win·mac)|START|END|CUT|HOSTS (KST, 예 win|2026-12-21T00:00|2026-12-29T19:00|2026-12-28T00:00|trip,near)', default: ''}
 permissions:
   contents: write
 jobs:
@@ -40,6 +41,13 @@ jobs:
         run: |
           IFS='|' read -r START END ASNS HOSTS <<< "$W"; export START END ASNS HOSTS
           python3 scripts/cf-asn-window.py
+      - if: inputs.uadays != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          W: ${{ inputs.uadays }}
+        run: |
+          IFS='|' read -r KIND START END CUT HOSTS <<< "$W"; export KIND START END CUT HOSTS
+          python3 scripts/cf-ua-days.py
       - if: inputs.ga
         env:
           GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
