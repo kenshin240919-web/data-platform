@@ -41,18 +41,20 @@ function Row({p,today,notes,year=today.slice(0,4)}:{p:Place;today:string;notes:F
 function Rows({title,items,today,notes,year}:{title:string;items:Place[];today:string;notes:FestivalNotes;year?:string}){
   return items.length?<section className="fc-sec"><h2>{title} <small>{won(items.length)}곳</small></h2><ul className="fc-list">{items.map(p=><Row key={p.id} p={p} today={today} notes={notes} year={year}/>)}</ul></section>:null;
 }
-/** 첫 화면 카드의 날짜 표: 지금 가장 필요한 날짜 하나를 크게(열리는 중이면 끝나는 날, 아직이면 시작하는 날). */
-export function dateFace(p:Place,today:string,note?:FestivalNote){
-  const st=stateOf(p,today,note),md=(d:string)=>`${Number(d.slice(5,7))}/${Number(d.slice(8))}`,w=(d:string)=>WEEK[weekday(d)]+'요일';
-  if(st.key==='cancelled'||st.key==='postponed')return {top:st.label,big:md(p.start_date!),foot:st.key==='cancelled'?'올해는 안 열려요':'새 날짜 기다리는 중'};
-  if(p.start_date!<=today)return p.end_date===today?{top:st.label,big:md(today),foot:'마지막 날'}:{top:st.label,big:'~'+md(p.end_date!),foot:w(p.end_date!)+'까지'};
-  return {top:st.label,big:md(p.start_date!),foot:w(p.start_date!)+(p.start_date===p.end_date?' 하루':' 시작')};
+/** 첫 화면 카드의 날짜 두 줄: 지금 필요한 날짜(열리는 중이면 끝나는 날, 아직이면 시작하는 날)를 앞에. */
+export function dateLines(p:Place,today:string,note?:FestivalNote):[main:string,sub:string]{
+  const st=stateOf(p,today,note).key,[s,e]=range(p);
+  if(st==='cancelled')return ['올해는 열리지 않아요',`원래 ${periodKo([s,e],{days:false})}`];
+  if(st==='postponed')return ['새 날짜를 기다려요',`원래 ${periodKo([s,e],{days:false})}`];
+  if(s===e)return [dayKo(s),'하루 동안'];
+  return s<=today?[`${dayKo(e)}까지`,`${dayKo(s)}부터`]:[`${dayKo(s)} 시작`,`${dayKo(e)}까지`];
 }
+/** 입장권 모양 카드: 위에 축제 이름을 크게, 자르는 선 아래에 날짜. 색은 유형. */
 function FaceCard({p,today,notes}:{p:Place;today:string;notes:FestivalNotes}){
-  const note=noteFor(p,notes),themes=themesOf(p.name),fee=feeWord(p),f=dateFace(p,today,note);
+  const note=noteFor(p,notes),st=stateOf(p,today,note),themes=themesOf(p.name),fee=feeWord(p),[main,sub]=dateLines(p,today,note);
   return <li className="fc-row" data-s={p.start_date} data-e={p.end_date} data-t={[...themes,...(yes(p,'free')?['free']:[]),...(yes(p,'kids')?['kids']:[])].join(' ')} data-r={sidoSlug(p.region_name)??''}>
-    <a href={detailPath(p)} data-ev="fc_card"><span className={`fk-date ${themes[0]??'etc'}`}><em>{f.top}</em>{' '}<strong>{f.big}</strong>{' '}<span>{f.foot}</span></span>
-      <span className="fk-body"><span className="fc-meta">{areaShort(p.region_name)}{fee&&` · ${fee}`}</span>{' '}<b>{p.name}</b>{' '}{p.start_date!<p.end_date!&&<><span className="fc-date">{p.start_date!<=today?`${dayKo(p.start_date!)}부터`:`${dayKo(p.end_date!)}까지`}</span>{' '}</>}{note&&<em className="fc-ok">날짜 확인함</em>}</span></a></li>;
+    <a href={detailPath(p)} data-ev="fc_card"><span className={`fk-name ${themes[0]??'etc'}`}><span>{areaShort(p.region_name)}{fee&&` · ${fee}`}</span>{' '}<b>{p.name}</b></span>{' '}
+      <span className="fk-when"><em className={`fc-state ${st.key}`}>{st.label}</em>{' '}<strong>{main}</strong>{' '}<span>{sub}</span>{note&&<>{' '}<em className="fc-ok">날짜 확인함</em></>}</span></a></li>;
 }
 function Faces({title,items,today,notes}:{title:string;items:Place[];today:string;notes:FestivalNotes}){
   return items.length?<section className="fc-sec"><h2>{title} <small>{won(items.length)}곳</small></h2><ul className="fk">{items.map(p=><FaceCard key={p.id} p={p} today={today} notes={notes}/>)}</ul></section>:null;
