@@ -2,6 +2,7 @@ import type {Metadata} from 'next';
 import {JsonLd,breadcrumbLd,Faq} from '@guidejung/ui/seo';
 import stays from '../../data/rurihari.json';
 import '../trip.css';
+import '../trip.dark.css';
 // 인스타그램 @rurihari_dad 릴스에 나온 숙소 모음. 새 릴스는 data/rurihari.json 맨 위에 한 줄 추가하면 카드가 생김.
 // photo(선택): public 안의 그림 주소(예: '/rurihari/1.jpg') — 릴스 화면 캡처만, 쿠팡 상품 사진은 쓰지 않음.
 type Stay={name:string;area:string;title:string;coupang:string;reel:string;photo?:string};

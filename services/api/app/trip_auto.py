@@ -120,6 +120,18 @@ def merge(base,other):
     regions={r['id']:r for r in base['regions']+other['regions']}
     return {'status':other.get('status') or base.get('status',{}),'regions':list(regions.values()),'items':list(by.values())}
 
+def keep_date_changes(old,new,stamp):
+    """축제 날짜가 바뀌면 이전 날짜를 남긴다(상세 화면의 '원래는 …였어요'). 같은 회차(시작일 차이 180일 안)만 '변경'으로 보고,
+    그보다 멀면 다음 회차가 등록된 것이라 기록을 새로 시작한다."""
+    if not old or new.get('kind')!='festival':return
+    before=[old.get('start_date'),old.get('end_date')];after=[new.get('start_date'),new.get('end_date')]
+    log=list(old.get('date_changes') or [])
+    if before!=after and all(before) and all(after):
+        try:gap=abs((date.fromisoformat(after[0])-date.fromisoformat(before[0])).days)
+        except ValueError:return
+        log=[*log,{'from':before,'to':after,'at':stamp}][-5:] if gap<=180 else []
+    if log:new['date_changes']=log
+
 def sync(api,full,state,codes,deadline,cache,regions,stamp,dataset_id,counter):
     """Source changes: areaBasedSyncList2 per day since the last run → re-fetch items whose modifiedtime changed,
     drop items the source hid (showflag 0), bring them back if shown again. Runs before new ids, within the same budget."""
@@ -162,7 +174,7 @@ def sync(api,full,state,codes,deadline,cache,regions,stamp,dataset_id,counter):
                     continue
                 fails=0
                 item=build_item(raw,regions,stamp,dataset_id)
-                if item:items[ident]=item;hidden.discard(ident)
+                if item:keep_date_changes(items.get(ident),item,stamp);items[ident]=item;hidden.discard(ident)
                 elif items.pop(ident,None) is not None:state['rejected'].append(ident)
                 (cache/f'{ident}.json').unlink(missing_ok=True);counter[0]+=1
             queue.pop(0)

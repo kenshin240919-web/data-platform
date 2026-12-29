@@ -4,7 +4,8 @@
 
 ## 주요 페이지
 - [가볼만한곳](https://trip.guidejung.com/place): 전국 관광지·문화시설·레포츠
-- [축제·행사](https://trip.guidejung.com/festival): 진행 중이거나 열릴 예정인 축제(종료된 행사는 목록에서 제외)
+- [축제 달력](https://trip.guidejung.com/festival): 오늘과 이번 주말에 열리는 전국 축제, 앞으로 5주 달력
+- 달별 축제 달력: /calendar/{YYYY-MM} (예: https://trip.guidejung.com/calendar/2027-01), 축제가 5곳 이상인 시도는 /calendar/{YYYY-MM}/{지역} (예: gangwon). 날짜가 바뀐 축제는 상세 화면에 이전 날짜와 확인일을 함께 적음
 - [맛집](https://trip.guidejung.com/food), [숙소](https://trip.guidejung.com/stay), [여행코스](https://trip.guidejung.com/course), [쇼핑](https://trip.guidejung.com/shop)
 - [지역별 여행](https://trip.guidejung.com/region): 시군구별 가볼만한곳·축제
 - [이번 주말 행사](https://trip.guidejung.com/weekend), [무료](https://trip.guidejung.com/free), [아이와 함께](https://trip.guidejung.com/kids), [반려동물 동반](https://trip.guidejung.com/pet), [실내](https://trip.guidejung.com/indoor)
