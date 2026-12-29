@@ -2,7 +2,7 @@
 """auto.guidejung.com Worker의 코드(ads-guard.js)만 새 판으로 올린다 — 글 파일(정적 자산)은 지금 올라간 것을 그대로 쓴다(keep_assets).
 
 auto는 다른 PC가 매일 새벽 올려서 이 PC·저장소에는 최신 글 파일이 없다. wrangler deploy로 올리면 새 글이 사라지므로 이 방법만 쓴다.
-ACTION: status(읽기만) · upload(판만 만듦, 방문자에게 안 보임) · deploy(upload 뒤 100% 적용) · activate·rollback(VERSION 판을 100% 적용)
+ACTION: status(읽기만) · upload(판만 만듦, 방문자에게 안 보임) · deploy(upload 뒤 100% 적용) · activate·rollback(VERSION 판을 100% 적용 — 방금 올린 판만. 오래된 판은 그때의 글 파일로 돌아가 새 글이 사라짐)
 status에 VERSION을 주면 지금 판과 비교. 끝에 늘 최근 20분 상태 코드를 보여 준다
 """
 import datetime
