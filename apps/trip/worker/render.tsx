@@ -7,6 +7,7 @@ import {ADSENSE_CLIENT,AD_FILL} from '../../../packages/ui/src/adsense';
 import {adsLoaderJs} from '../../../packages/ui/src/adsense-script';
 import {CALENDAR_JS,CalendarView,FestivalDetail,FestivalHome,calendarPath,festivalDescription,festivalTitle,indexMonth,monthDescription,monthTitle} from '../lib/festival-views';
 import {FESTIVAL_ADS,dated,noteFor,type FestivalNotes} from '../lib/festival';
+import {EXTRA_NOTES} from '../lib/festival-extra';
 import festivalNotes from '../data/festival-notes.json';
 import {gaInline} from '../../../packages/ui/src/ga-script';
 
@@ -16,7 +17,7 @@ const CLARITY='yxgv6hkcoz';
 const GA='G-WN326BYC7E';
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
 
-export const NOTES=festivalNotes as unknown as FestivalNotes;
+export const NOTES:FestivalNotes={...festivalNotes as unknown as FestivalNotes,...EXTRA_NOTES};
 
 /** One page: the same <head> as the static build. styles: its <link rel="stylesheet"> tags (hashed file names change every build).
  *  ads=false: no ad loader and no ad slots on the page. */

@@ -11,6 +11,7 @@ import {calendarHtml,detailHtml,festivalHomeHtml} from './render';
 import {festivalsBetween,festivalMonths} from './festivals';
 import {MIN_INDEX,addDays,addMonths,isLong,isMonth,monthRange,sidoLabel,sidoSlug} from '../lib/festival';
 import {HOME_DAYS} from '../lib/festival-views';
+import {EXTRA_IDS,extraPlace} from '../lib/festival-extra';
 import {rssXml} from '../../../packages/ui/src/rss';
 import {blockBot} from '../../../packages/ui/src/bot';
 
@@ -45,7 +46,7 @@ async function detail(req:Request,env:Env,ctx:Ctx|undefined,kind:string,id:strin
   // encode: the version ends in '#s3', and a raw '#' would cut the rest of the key off (every page under one key).
   const key=new Request(`https://cache.trip.internal/${encodeURIComponent(version)}/${build}/${kind==='festival'?today+'/':''}${kind}/${encodeURIComponent(id)}`);
   const hit=cache?await cache.match(key):undefined;if(hit)return hit;
-  const p=await place(env.DB,id).catch(()=>null);
+  const p=await place(env.DB,id).catch(()=>null)??(kind==='festival'?extraPlace(id):null);
   if(!p)return null;  // not in D1 yet → static page or 404
   if(p.kind!==kind)return null;
   // 여행코스: link each stop that is in the data to its page.
@@ -104,7 +105,7 @@ async function calendarPaths(db:D1,today=todayKST()){
     for(const p of all)if(!isLong(p)&&p.start_date!<=b&&p.end_date!>=a){const s=sidoSlug(p.region_name);if(s)n[s]=(n[s]??0)+1;}
     out.push(...Object.keys(n).filter(s=>n[s]>=MIN_INDEX).sort().map(s=>`/calendar/${m}/${s}`));
   }
-  return out;
+  return [...out,...EXTRA_IDS.map(id=>`/festival/${id}`)];
 }
 
 const ORIGIN='https://trip.guidejung.com';
