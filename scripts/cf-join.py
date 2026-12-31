@@ -57,21 +57,28 @@ L += ['', f'보안 처리 이름별: {top(solved, 20)}', '', '## ② 병원 /joi
 J = 'clientRequestHTTPHost:"hospital.guidejung.com",clientRequestPath:"/join"'
 g = defaultdict(Counter)
 qs = Counter()
-for d, n in rows(J, 'clientCountryName clientRequestHTTPMethodName edgeResponseStatus securityAction userAgent clientRequestQuery'):
+for d, n in rows(J, 'clientCountryName clientRequestHTTPMethodName edgeResponseStatus securityAction userAgent'):
     who = '한국' if d['clientCountryName'] == 'KR' else '맥 크롬 159(한국 밖)' if d['userAgent'] == MAC else '그 밖(한국 밖)'
     c = g[who]
     c['요청'] += n
     c['200'] += n if d['edgeResponseStatus'] == 200 else 0
-    c['?h= 붙음'] += n if 'h=' in d['clientRequestQuery'] else 0
     c['GET 아님'] += n if d['clientRequestHTTPMethodName'] != 'GET' else 0
-    if who.startswith('맥'):
-        qs[d['clientRequestQuery'][:30] or '(없음)'] += n
 L += [f'- {w}: {top(c)}' for w, c in g.items()]
-L += [f'- 맥 크롬 159가 붙인 물음표 뒤 값 {len(qs):,}가지, 많은 순 {top(qs, 8)}']
-ref = Counter()
-for d, n in rows(f'{J},userAgent:{json.dumps(MAC)}', 'clientRefererHost'):
-    ref[d['clientRefererHost'] or '(없음)'] += n
-L += [f'- 유입처 {top(ref, 6)}', '', '## ③ 신청(POST)', '']
+# 물음표 뒤 값(?h=병원)은 Cloudflare 분석 요금제에 없어 Worker 기록에서 읽어 봄(권한이 없으면 건너뜀)
+try:
+    q = {'queryId': 'join', 'view': 'events', 'limit': 1000, 'timeframe': {'from': int((END - timedelta(hours=12)).timestamp() * 1000), 'to': int(END.timestamp() * 1000)},
+         'parameters': {'datasets': ['cloudflare-workers'], 'filterCombination': 'and', 'filters': [
+             {'key': '$metadata.service', 'operation': 'eq', 'type': 'string', 'value': 'guidejung-hospital'}, {'key': '$metadata.trigger', 'operation': 'includes', 'type': 'string', 'value': '/join'}]}}
+    req = urllib.request.Request(f"{b.API}/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/workers/observability/telemetry/query", json.dumps(q).encode(),
+                                 {'Authorization': 'Bearer ' + os.environ['CLOUDFLARE_API_TOKEN'], 'Content-Type': 'application/json'})
+    ev = json.load(urllib.request.urlopen(req, timeout=60))['result'].get('events', {}).get('events', [])
+    for x in ev:
+        u = str(((x.get('$workers') or {}).get('event') or {}).get('request', {}).get('url', ''))
+        qs[u.split('?', 1)[1][:30] if '?' in u else '(없음)'] += 1
+    L += [f'- Worker 기록 최근 12시간 /join {len(ev):,}건, 물음표 뒤 값 {len(qs):,}가지, 많은 순 {top(qs, 6)}']
+except Exception as e:  # noqa: BLE001
+    L += [f'- Worker 기록은 못 읽음({getattr(e, "code", type(e).__name__)})']
+L += ['', '## ③ 신청(POST)', '']
 p = Counter()
 for d, n in rows('clientRequestHTTPHost:"hospital.guidejung.com",clientRequestPath_like:"/api/join%"', 'date clientCountryName clientRequestHTTPMethodName clientRequestPath edgeResponseStatus',
                  max(START, END - timedelta(days=7)) if START > END - timedelta(days=7) else END - timedelta(days=7)):
@@ -94,6 +101,34 @@ for i in ids[:100]:
     st[f"{(r.get('at') or '?')[:10]} {r.get('status', '?')}"] += 1
 rl = json.loads(kv('/keys?prefix=hospital%3Ajoinrl%3A&limit=1000') or '{}').get('result', [])
 L += [f'- KV에 남은 신청 {len(ids):,}건(날짜·상태): {top(st, 30)}', f'- 최근 이틀 신청한 IP 수(제한 기록): {len(rl):,}', '', f'오류 {errs}']
+if os.environ.get('CUT'):  # 켜기 전후 같은 길이로, 7곳의 한국 밖 HTML 200을 브라우저 이름별로(통과 규칙 skip 제외) — 이름을 바꿔 다시 왔나
+    cut = datetime.fromisoformat(os.environ['CUT']).replace(tzinfo=KST)
+    seven = json.dumps([f'{h}.guidejung.com' for h in 'trip hospital service job parking pharmacy school'.split()])
+    cmp, hosts = defaultdict(Counter), defaultdict(Counter)
+    for w, s0, e0 in (('전', cut - (END - cut), cut), ('뒤', cut, END)):
+        for scope, hf in (('7곳', f'clientRequestHTTPHost_in:{seven}'), ('나머지', f'clientRequestHTTPHost_notin:{seven}')):
+            for d, n in rows(f'clientCountryName_neq:"KR",clientRequestPath_notlike:"/cdn-cgi/%",{hf}', 'userAgent edgeResponseStatus edgeResponseContentTypeName securityAction clientRequestHTTPHost', s0, e0):
+                if d['securityAction'] == 'skip':
+                    continue
+                mac = d['userAgent'] == MAC
+                if mac:
+                    cmp[f'(맥 크롬 159 합계 · {scope})'][w + '요청'] += n
+                    cmp[f'(맥 크롬 159 합계 · {scope})'][w + '막음'] += n if d['securityAction'] == 'block' else 0
+                if d['edgeResponseStatus'] == 200 and d['edgeResponseContentTypeName'] == 'html':
+                    cmp[f'(전체 합계 · {scope})'][w] += n
+                    cmp[f'(맥 크롬 159 합계 · {scope})'][w] += n if mac else 0
+                    cmp[d['userAgent'][:150] + ' · ' + scope][w] += n
+                    hosts[scope + w][d['clientRequestHTTPHost'].split('.')[0]] += n if mac else 0
+    L += ['', f'## ④ 켜기 전후({cut:%m-%d %H:%M} 기준, 앞뒤 {(END - cut).total_seconds() / 60:.0f}분) 한국 밖 HTML 200 — 통과 규칙(로봇) 제외, 구글 직원망 포함', '', '| 브라우저 이름 | 전 | 뒤 | 비고 |', '|---|--:|--:|---|']
+    for k, c in sorted(cmp.items(), key=lambda x: (not x[0].startswith('('), -x[1]['뒤'], -x[1]['전']))[:45]:
+        L += [f"| {k.replace('|', '/')} | {c['전']:,} | {c['뒤']:,} | " + (f"요청 {c['전요청']:,} → {c['뒤요청']:,} · 규칙 차단 {c['전막음']:,} → {c['뒤막음']:,}" if '맥 크롬 159 합계' in k else '') + ' |']
+    L += [''] + [f'- 맥 크롬 159 HTML 200 {k}: {top(+c)}' for k, c in hosts.items()]
+L += ['', '## ⑤ 영역 설정을 바꾼 시각', '']
+try:
+    r = json.load(urllib.request.urlopen(urllib.request.Request(f'{b.API}/zones/{ZONE}/settings', headers={'Authorization': 'Bearer ' + os.environ['CLOUDFLARE_API_TOKEN']}), timeout=30))['result']
+    L += [f"- {x['id']} {x.get('value') if isinstance(x.get('value'), (str, int)) else ''} {x['modified_on']}" for x in r if (x.get('modified_on') or '') > '2026-12-20'] or ['- 12/20 뒤 바뀐 것 없음']
+except urllib.error.HTTPError as e:
+    L += [f'- 읽을 권한 없음(HTTP {e.code})']
 f = b.OUT / f'조사-맥크롬159-{END:%Y-%m-%d_%H%M}.md'
 f.write_text('\n'.join(L) + '\n', encoding='utf-8')
 print('OK 오류', len(errs), errs[:4])
