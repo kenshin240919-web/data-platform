@@ -61,9 +61,13 @@ for d, n in rows(J, 'clientCountryName clientRequestHTTPMethodName edgeResponseS
     who = '한국' if d['clientCountryName'] == 'KR' else '맥 크롬 159(한국 밖)' if d['userAgent'] == MAC else '그 밖(한국 밖)'
     c = g[who]
     c['요청'] += n
+    if who.startswith('그'):
+        qs[f"{d['userAgent'][:110]} [{d['securityAction']}]"] += n
     c['200'] += n if d['edgeResponseStatus'] == 200 else 0
     c['GET 아님'] += n if d['clientRequestHTTPMethodName'] != 'GET' else 0
 L += [f'- {w}: {top(c)}' for w, c in g.items()]
+L += ['- 그 밖에서 많이 온 이름:'] + [f"  - {k.replace('|', '/')} {n:,}" for k, n in qs.most_common(8)]
+qs.clear()
 # 물음표 뒤 값(?h=병원)은 Cloudflare 분석 요금제에 없어 Worker 기록에서 읽어 봄(권한이 없으면 건너뜀)
 try:
     q = {'queryId': 'join', 'view': 'events', 'limit': 1000, 'timeframe': {'from': int((END - timedelta(hours=12)).timestamp() * 1000), 'to': int(END.timestamp() * 1000)},
