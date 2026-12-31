@@ -37,6 +37,10 @@ BAD_UA = ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/60
 # 한국 밖 + trip·near에서만 막는 위장 UA(12/29 사용자 요청, 9차) — 가정 회선 수백 곳을 돌며 gj-D 확인을 자동으로 풂. 다른 사이트·국내·확인된 로봇(gj-S)은 그대로
 FAKE_HOSTS = ['trip.guidejung.com', 'near.guidejung.com']
 FAKE_UA = [f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{v}.0.0.0 Safari/537.36' for v in range(145, 155)]
+# 한국 밖 + 아래 7곳에서만 막는 맥 크롬 159(12/31 사용자 요청, 10차) — 9차로 막은 봇이 이름만 바꾼 것으로 추정, 가정 회선에 흩어져 gj-D 확인을 풂.
+# 진짜 최신 맥 크롬과 이름이 같으므로 이 7곳의 해외 맥 크롬 159 방문자도 막힌다. 휴식(rest)은 해외 실제 방문이 있어 뺌. 진짜 크롬이 160으로 넘어가면 지워도 됨
+MAC_HOSTS = [f'{h}.guidejung.com' for h in ('trip', 'hospital', 'service', 'job', 'parking', 'pharmacy', 'school')]
+MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'
 # 나라와 상관없이 막는 자동 브라우저(12/13 사용자 승인) — 12/10~12 국내 SKB에서 Windows·Mac HeadlessChrome/158, Pixel 7 Chrome/142로 여행·auto·병원 시험.
 # 네이버(23576)의 HeadlessChrome/156은 앞의 gj-S에서 먼저 통과한다.
 AUTO = ('http.user_agent contains "HeadlessChrome" or http.user_agent eq "Mozilla/5.0 (Linux; Android 13; Pixel 7) '
@@ -70,7 +74,8 @@ RULES = [
      'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']}, 'expression': f'cf.client.bot or {asns(KR)} or ip.src in {{{BINGBOT}}} or {OPEN}'},
     {'ref': 'gj_a', 'description': 'gj-A 봇 대역·위장 UA 차단', 'action': 'block',
      'expression': f'{asns(A)} or (ip.src.country ne "KR" and ip.src.asnum ne 15169 and (http.user_agent in {quoted(BAD_UA)} '
-                   f'or (http.host in {quoted(FAKE_HOSTS)} and http.user_agent in {quoted(FAKE_UA)}))) or {AUTO}'},
+                   f'or (http.host in {quoted(FAKE_HOSTS)} and http.user_agent in {quoted(FAKE_UA)}) '
+                   f'or (http.host in {quoted(MAC_HOSTS)} and http.user_agent eq "{MAC_UA}"))) or {AUTO}'},
     {'ref': 'gj_skip2', 'description': 'gj-S2 AI 검색·우리 수집기 이름 통과', 'action': 'skip',
      'action_parameters': {'ruleset': 'current', 'phases': ['http_ratelimit']},
      'expression': ' or '.join(f'lower(http.user_agent) contains "{n}"' for n in NAMES)},
