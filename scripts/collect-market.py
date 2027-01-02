@@ -173,9 +173,23 @@ def onnuri_rows(path=None):
     rows = list(csv.DictReader(io.StringIO(text)))
     if not rows or not any('가맹점명' in k for k in rows[0]):
         raise SystemExit(f'가맹점 파일 형식이 다름: {list(rows[0].keys()) if rows else "빈 파일"}')
-    col = lambda word: next(k for k in rows[0] if word in k)
-    C = {'name': col('가맹점명'), 'market': col('소속'), 'sido': col('소재지'), 'item': col('품목'), 'paper': col('지류'), 'digital': col('디지털'), 'year': col('등록')}
-    return [{k: (r.get(v) or '').strip() for k, v in C.items()} for r in rows], base
+    def col(*words):
+        k = next((k for w in words for k in rows[0] if w in k), None)
+        if k is None:
+            raise SystemExit(f'가맹점 파일에 {"·".join(words)} 칸이 없음(형식이 또 바뀜): {list(rows[0].keys())}')
+        return k
+    # 2026-10-31 기준 파일(12/8 게시)부터 '소재지'(시도) 칸이 '시도'·'시군구'·'주소'로 나뉨. 옛 파일도 읽음.
+    C = {'name': col('가맹점명'), 'market': col('소속'), 'sido': col('시도', '소재지'), 'item': col('품목'), 'paper': col('지류'), 'digital': col('디지털'), 'year': col('등록')}
+    out = [{k: (r.get(v) or '').strip() for k, v in C.items()} for r in rows]
+    for r in out:  # '서울특별시'로 적혀 와도 '서울'로 — 시장 번호(주소 /market/{id})와 좌표 캐시가 시도 이름으로 만들어져 바뀌면 안 됨
+        r['sido'] = sido_of(r['sido']) or r['sido']
+    return out, base
+
+
+def miss_entry(c, today):
+    """카카오에서 못 찾은 곳의 캐시. 전에 찾은 좌표가 있으면 그대로 둠('dong'은 동 중심으로 찾은 곳, 'kname'은 이름으로 찾은 곳에만 있음)."""
+    keep = {k: c[k] for k in ('lat', 'lon', 'addr', 'jibun', 'kname', 'dong') if k in c} if c and 'lat' in c else {}
+    return {'miss': today.isoformat(), 'v': FIND_V, **keep}
 
 
 def std_markets(key):
@@ -408,7 +422,7 @@ def main():
                 elif state == 'ok':
                     cache[ck] = {**got, 'at': today.isoformat()}
                 elif state == 'miss':
-                    cache[ck] = {'miss': today.isoformat(), 'v': FIND_V, **({k: c[k] for k in ('lat', 'lon', 'addr', 'jibun', 'kname', 'dong')} if c and 'lat' in c else {})}
+                    cache[ck] = miss_entry(c, today)
         CACHE.parent.mkdir(parents=True, exist_ok=True)
         CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding='utf-8')
         if stop or time.time() - t0 > GEO_BUDGET:
