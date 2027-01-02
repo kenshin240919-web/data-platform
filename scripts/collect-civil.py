@@ -59,7 +59,16 @@ left = lambda: BUDGET_MIN * 60 - (time.monotonic() - START)
 
 def get(url, timeout=60):
     st, d = A.http_json(url, timeout=timeout)
+    if st != 200:  # 주소 뒤쪽에는 인증키가 있어 경로와 답만 남김
+        log(f"  {url.split('?')[0]}: HTTP {st} {re.sub(r'serviceKey=[^&]+', 'serviceKey=***', str(d))[:160]}")
     return d if st == 200 else None
+
+
+def reuse(rows):
+    """지난 목록을 새로 받은 줄과 같은 모양으로. 저장할 때 compact()가 빈 칸(lat·jibun·org…)을 지우므로 되살리고,
+    발급기는 서류를 붙일 _key를 id('k{기관}-{번호}')에서 다시 만든다(없으면 서류 목록이 비워짐)."""
+    return [{'addr': None, 'jibun': None, 'org': None, 'lat': None, 'lon': None, **p,
+             **({'_key': p['id'][1:]} if p['kind'] == 'kiosk' else {})} for p in rows]
 
 
 def pages(path, key, rows=100, extra=None, threads=8, partial=False):
@@ -322,7 +331,7 @@ def main():
     for kind, rows in got.items():
         if rows is None:
             log(f'{kind}: 받지 못해 지난 목록 {len(prev_kind[kind]):,}곳을 씁니다')
-            rows = [dict(p, jibun=p.get('jibun'), addr=p.get('addr')) for p in prev_kind[kind]]
+            rows = reuse(prev_kind[kind])
         items += rows
     # 서류: 발급기마다 서류 번호를 작은 숫자 목록으로(서류표는 한 번만)
     raw = json.loads(RAW.read_text(encoding='utf-8')) if RAW.exists() else {}
